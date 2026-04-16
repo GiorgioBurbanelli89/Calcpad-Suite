@@ -31,7 +31,7 @@ Calcpad is free software for mathematical and engineering calculations. It repre
   
 This software is developed using the C# programming language and the latest computer technologies. It automatically parses the input, substitutes the variables, calculates the expressions and displays the output. All results are sent to a professional looking Html report for viewing and printing.
   
-![Sample](https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Sample.png?raw=true)  
+![Sample](https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Sample.png?raw=true)  
   
 ## Fields of application  
 This software is suitable for engineers and other professionals that need to perform repetitive calculations and present them in official documentation such as calculation notes. They can automate this task efficiently by creating powerful and reliable Calcpad worksheets. It can also help teachers to prepare calculation examples, papers, manuals, books etc. Students can use it to solve various problems, prepare homeworks, theses etc.  
@@ -64,9 +64,9 @@ Square brackets are slightly modified to suit the application needs.
 The software is quick and easy to use. Just follow these simple steps:  
   
 1. **Enter** text and formulas into the "**Code**" box on the left.  
-2. Press **F5** or click <img alt="Play" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Play.png"> to calculate. Results will appear in the "**Output**" box on the right as a professionally formatted Html **report**.  
-3. Click <img alt="PrintPreview" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/PrintPreview.png"> to **print** or <img alt="Copy" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Copy.png"> to **copy** the output.  
-You can also **export** it to **Html** <img alt="Html" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Save.png">, **PDF** <img alt="PDF" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Pdf.png"> or **MS Word** <img alt="Word" height="24" src="https://codeberg.org/proektsoft/Calcpad/src/branch/main/Help/Images/Word.png"> document.  
+2. Press **F5** or click <img alt="Play" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Play.png"> to calculate. Results will appear in the "**Output**" box on the right as a professionally formatted Html **report**.  
+3. Click <img alt="PrintPreview" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//PrintPreview.png"> to **print** or <img alt="Copy" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Copy.png"> to **copy** the output.  
+You can also **export** it to **Html** <img alt="Html" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Save.png">, **PDF** <img alt="PDF" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Pdf.png"> or **MS Word** <img alt="Word" height="24" src="https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Help/Images//Word.png"> document.  
   
 ## The language  
   
