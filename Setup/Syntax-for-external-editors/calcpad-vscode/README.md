@@ -28,8 +28,8 @@ Language support for Calcpad (.cpd files) in Visual Studio Code.
 
 ### From [VS Code marketplace](https://marketplace.visualstudio.com/items?itemName=ProektsoftEOOD.proektsoft-calcpad) (Recommended)
 
-### From [VSIX](https://codeberg.org/proektsoft/Calcpad/src/branch/main/Setup/Syntax-for-external-editors/calcpad-vscode) file
-1. Download the `.vsix` file 
+### From VSIX file
+1. Download the [.vsix](https://codeberg.org/proektsoft/Calcpad/raw/branch/main/Setup/Syntax-for-external-editors/calcpad-vscode/proektsoft-calcpad-7.6.3.vsix) file 
 2. In VS Code, press `Ctrl+Shift+P` and type "Install from VSIX"
 3. Select the downloaded `.vsix` file
 
