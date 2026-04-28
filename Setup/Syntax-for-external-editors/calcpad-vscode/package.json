@@ -1,14 +1,14 @@
 {
-  "name": "calcpad",
-  "displayName": "Calcpad",
+  "name": "proektsoft-calcpad",
+  "displayName": "Proektsoft Calcpad",
   "description": "Language support for Calcpad (.cpd files) - syntax highlighting, completions, and run support",
-  "version": "7.6.1",
+  "version": "7.6.3",
   "publisher": "ProektsoftEOOD",
   "icon": "icon.png",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Proektsoftbg/Calcpad"
+    "url": "https://codeberg.org/proektsoft/Calcpad"
   },
   "engines": {
     "vscode": "^1.74.0"

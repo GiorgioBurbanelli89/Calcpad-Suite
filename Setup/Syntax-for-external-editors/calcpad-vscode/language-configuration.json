@@ -20,8 +20,8 @@
   ],
   "folding": {
     "markers": {
-      "start": "^\\s*#(if|for|while|def|repeat|loop)\\b",
-      "end": "^\\s*#(end if|end def)\\b"
+      "start": "^\\s*#(if|for|while|def|repeat)\\b",
+      "end": "^\\s*#(end if|end def|loop)\\b"
     }
   }
 }
