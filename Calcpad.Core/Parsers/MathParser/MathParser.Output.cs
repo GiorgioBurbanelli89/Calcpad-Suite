@@ -29,6 +29,14 @@ namespace Calcpad.Core
                 _assignmentPosition = 0;
                 _hasVariables = false;
                 Token[] rpn = _parser._rpn;
+                //  #noc (not calculated): expand reused variables into their symbolic
+                //  definitions so e.g. a matrix shows 4·E·I/L instead of K_1. Mirrors the
+                //  numeric-substitution gate used while calculating (Substitute setting on
+                //  and not #nosub). Calculated modes keep their numeric substitution path.
+                if (!_parser._isCalculated &&
+                    _parser._settings.Substitute &&
+                    _parser.VariableSubstitution != VariableSubstitutionOptions.VariablesOnly)
+                    rpn = _parser.ExpandDefinitions(rpn);
                 OutputWriter writer = format switch
                 {
                     OutputWriter.OutputFormat.Html => new HtmlWriter(_parser._settings, _parser.Phasor),
@@ -66,6 +74,29 @@ namespace Calcpad.Core
                 else
                 {
                     var equation = RenderRpn(rpn, false, writer, out var hasOperators);
+
+                    //  Vector/matrix literal (e.g. A = [2; 3; 4]): the echoed input "[2; 3; 4]"
+                    //  and the computed result "[2 3 4]" carry identical data, so render only
+                    //  "A = [2 3 4]" once instead of duplicating both. Requires an assignment
+                    //  (_assignmentPosition > 0); a bare reference like "v" must keep its
+                    //  "v = …" prefix and so must not take this literal-collapse path.
+                    if (_parser._isCalculated && !_hasVariables && !hasOperators &&
+                        _assignmentPosition > 0 &&
+                        _parser.VariableSubstitution != VariableSubstitutionOptions.SubstitutionsOnly &&
+                        _parser._result is Vector or Matrix)
+                    {
+                        var literalResult = _parser._result switch
+                        {
+                            Vector vector => RenderVector(vector, writer),
+                            Matrix matrix => RenderMatrix(matrix, writer),
+                            _ => null
+                        };
+                        if (_assignmentPosition > 0 && _assignmentPosition <= equation.Length)
+                            _stringBuilder.Append(equation[.._assignmentPosition]);
+                        _stringBuilder.Append(literalResult);
+                        return _stringBuilder.ToString();
+                    }
+
                     if (_parser.VariableSubstitution != VariableSubstitutionOptions.SubstitutionsOnly)
                         _stringBuilder.Append(equation);
 
@@ -85,23 +116,31 @@ namespace Calcpad.Core
                                     _parser.VariableSubstitution != VariableSubstitutionOptions.VariablesOnly))
                                 {
                                     subst = RenderRpn(rpn, true, writer, out hasOperators);
-                                    var eqLen = equation.LastIndexOf(assignment);
-                                    if (eqLen < 0)
-                                        eqLen = equation.LastIndexOf(globalAssignment);
-
-                                    eqLen = equation.Length - eqLen - assignment.Length;
-                                    if (subst.Length != eqLen)
+                                    //  Matrices/vectors: skip the flat "[a; b | c; d]" substitution and
+                                    //  let the formatted 2D grid result be shown below (#equ). #noc never
+                                    //  reaches here (it does not calculate), so it stays symbolic.
+                                    if (_parser._result is Vector or Matrix)
+                                        subst = string.Empty;
+                                    else
                                     {
-                                        if (_parser.VariableSubstitution != VariableSubstitutionOptions.SubstitutionsOnly)
+                                        var eqLen = equation.LastIndexOf(assignment);
+                                        if (eqLen < 0)
+                                            eqLen = equation.LastIndexOf(globalAssignment);
+
+                                        eqLen = equation.Length - eqLen - assignment.Length;
+                                        if (subst.Length != eqLen)
                                         {
-                                            _stringBuilder.Append(assignment);
-                                            if (_parser.Split && format == OutputWriter.OutputFormat.Html)
+                                            if (_parser.VariableSubstitution != VariableSubstitutionOptions.SubstitutionsOnly)
                                             {
-                                                isSplit = true;
-                                                _stringBuilder.Append($"<br/><span class=\"indent\">");
+                                                _stringBuilder.Append(assignment);
+                                                if (_parser.Split && format == OutputWriter.OutputFormat.Html)
+                                                {
+                                                    isSplit = true;
+                                                    _stringBuilder.Append($"<br/><span class=\"indent\">");
+                                                }
                                             }
+                                            _stringBuilder.Append(subst);
                                         }
-                                        _stringBuilder.Append(subst);
                                     }
                                 }
                             }
@@ -140,6 +179,10 @@ namespace Calcpad.Core
                 var stackBuffer = new Stack<RenderToken>();
                 var div = writer.FormatOperator(';');
                 const char thinSpace = (char)0x2009;
+                //  Internal markers used while assembling matrix literals so the cells/rows
+                //  can be rebuilt into a 2D grid (HTML) instead of a flat "[a; b | c; d]".
+                const string cellSep = "";
+                const string rowSep = "";
                 hasOperators = _parser._targetUnits is not null;
                 for (int i = 0, len = rpn.Length; i < len; ++i)
                 {
@@ -196,7 +239,7 @@ namespace Calcpad.Core
                             else if (tt == TokenTypes.Vector)
                                 RenderVectorToken(t, b);
                             else if (tt == TokenTypes.RowDivisor)
-                                t.Content = RenderParameters(t, b, t.ParameterCount);
+                                t.Content = RenderParameters(t, b, t.ParameterCount, customSep: "");
                             else if (tt == TokenTypes.Matrix)
                                 RenderMatrixToken(t, b);
                             else if (st == "!")
@@ -210,7 +253,13 @@ namespace Calcpad.Core
                             else
                                 RenderFunctionToken(t, b);
 
-                            hasOperators = true;
+                            //  A pure vector/matrix literal ([...]) is not an operation, so it
+                            //  must not flag hasOperators — that lets Render() detect the literal
+                            //  case and drop the redundant "= result" echo (see issue with A = [2; 3; 4]).
+                            if (tt != TokenTypes.Vector &&
+                                tt != TokenTypes.Matrix &&
+                                tt != TokenTypes.RowDivisor)
+                                hasOperators = true;
                         }
                     }
                     stackBuffer.Push(t);
@@ -681,10 +730,33 @@ namespace Calcpad.Core
 
                 void RenderMatrixToken(RenderToken t, RenderToken b)
                 {
-                    var s = RenderParameters(t, b, t.ParameterCount, true);
-                    t.Content = AddBrackets(s, t.Level, t.MinOffset, t.MaxOffset, '[', ']');
+                    //  Rows are joined with rowSep and the cells inside each row with cellSep
+                    //  (see the RowDivisor branch). For HTML we rebuild a real 2D grid so a
+                    //  matrix literal like [a; b | c; d] is stacked instead of shown flat.
+                    var s = RenderParameters(t, b, t.ParameterCount, true, customSep: rowSep);
+                    if (writer is HtmlWriter)
+                        t.Content = BuildMatrixGrid(s);
+                    else
+                    {
+                        s = s.Replace(cellSep, div).Replace(rowSep, writer.FormatOperator('|'));
+                        t.Content = AddBrackets(s, t.Level, t.MinOffset, t.MaxOffset, '[', ']');
+                    }
                     t.MinOffset = 0;
                     t.MaxOffset = 0;
+                }
+
+                static string BuildMatrixGrid(string s)
+                {
+                    var sb = new StringBuilder("<span class=\"matrix\">");
+                    foreach (var row in s.Split((char)30)) //  rowSep
+                    {
+                        sb.Append("<span class=\"tr\"><span class=\"td\"></span>");
+                        foreach (var cell in row.Split((char)31)) //  cellSep
+                            sb.Append("<span class=\"td\">").Append(cell).Append("</span>");
+                        sb.Append("<span class=\"td\"></span></span>");
+                    }
+                    sb.Append("</span>");
+                    return sb.ToString();
                 }
 
                 void RenderVectorToken(RenderToken t, RenderToken b)
@@ -695,13 +767,13 @@ namespace Calcpad.Core
                     t.MaxOffset = 0;
                 }
 
-                string RenderParameters(RenderToken t, RenderToken b, int count, bool matrix = false)
+                string RenderParameters(RenderToken t, RenderToken b, int count, bool matrix = false, string customSep = null)
                 {
                     var s = b.Content;
                     t.Level = b.Level;
                     t.MinOffset = b.MinOffset;
                     t.MaxOffset = b.MaxOffset;
-                    var d = matrix ? writer.FormatOperator('|') : div;
+                    var d = customSep ?? (matrix ? writer.FormatOperator('|') : div);
                     for (int j = 0; j < count; ++j)
                     {
                         var a = stackBuffer.Pop();
