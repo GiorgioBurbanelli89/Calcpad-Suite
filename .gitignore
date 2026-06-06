@@ -3,6 +3,10 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Calcpad Suite - salida del instalador (exe >100MB, no va a GitHub) y logs
+Installer/
+stderr.txt
+
 # User-specific files
 *.rsuser
 *.suo

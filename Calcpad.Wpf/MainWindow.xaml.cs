@@ -27,7 +27,7 @@ namespace Calcpad.Wpf
     public partial class MainWindow : Window
     {
         //Culture
-        private static readonly string _currentCultureName = "bg"; //en, bg or zh
+        private static readonly string _currentCultureName = "en"; //en, bg or zh
 
         //Static resources
         private static readonly char[] GreekLetters = ['α', 'β', 'χ', 'δ', 'ε', 'φ', 'γ', 'η', 'ι', 'ø', 'κ', 'λ', 'μ', 'ν', 'ο', 'π', 'θ', 'ρ', 'σ', 'τ', 'υ', 'ϑ', 'ω', 'ξ', 'ψ', 'ζ'];
@@ -46,7 +46,7 @@ namespace Calcpad.Wpf
                 Name = AppDomain.CurrentDomain.FriendlyName + ".exe";
                 FullName = System.IO.Path.Combine(Path, Name);
                 Version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
-                Title = " Calcpad VM " + Version[0..(Version.LastIndexOf('.'))];
+                Title = " Calcpad Suite " + Version[0..(Version.LastIndexOf('.'))];
                 DocPath = Path + "doc";
                 if (!Directory.Exists(DocPath))
                     DocPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "\\Calcpad";
@@ -525,7 +525,16 @@ namespace Calcpad.Wpf
         {
             if (int.TryParse(data, out var line) && line > 0)
             {
-                if (_highlighter.Defined.HasMacros && !IsUnwarpedCode)
+                //Con macros: averiguar de que linea fuente viene la linea clickeada y si es de un macro.
+                //Solo si proviene de un macro/include cambiamos al codigo desenrollado; si es codigo
+                //normal navegamos directo a su linea en el editor (sin cambiar el output).
+                var sourceLine = line;
+                var fromMacro = false;
+                var hasMacros = _highlighter.Defined.HasMacros && !IsUnwarpedCode;
+                if (hasMacros)
+                    sourceLine = _macroParser.GetSourceLineNumber(line, out fromMacro);
+
+                if (hasMacros && fromMacro)
                 {
                     _scrollOffset = await _wv2Warper.GetVerticalPositionAsync(line);
                     _scrollOutputToLine = line;
@@ -533,9 +542,9 @@ namespace Calcpad.Wpf
                     WebViewer.Tag = true;
                     CodeCheckBox.IsChecked = true;
                 }
-                else if (line <= _document.Blocks.Count)
+                else if (sourceLine <= _document.Blocks.Count)
                 {
-                    var block = _document.Blocks.ElementAt(line - 1);
+                    var block = _document.Blocks.ElementAt(sourceLine - 1);
                     if (!ReferenceEquals(block, _currentParagraph))
                     {
                         var y = block.ContentEnd.GetCharacterRect(LogicalDirection.Forward).Y -

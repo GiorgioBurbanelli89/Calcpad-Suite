@@ -1,0 +1,5 @@
+#noc
+x = 3
+z = x
+a = z
+c = a + x

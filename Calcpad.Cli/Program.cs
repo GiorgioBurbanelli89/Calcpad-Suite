@@ -335,6 +335,10 @@ namespace Calcpad.Cli
                      string.Equals(outFile, "docx") ||
                      string.Equals(outFile, "pdf"))
                 outFile = Path.ChangeExtension(fileName, "." + outFile);
+            else if (string.Equals(outFile, "txt") ||
+                     string.Equals(outFile, "text") ||
+                     string.Equals(outFile, "unicode"))
+                outFile = Path.ChangeExtension(fileName, ".txt");
 
             var ext = Path.GetExtension(outFile);
             try
@@ -369,6 +373,8 @@ namespace Calcpad.Cli
                     converter.ToOpenXml(htmlResult, outFile, parser.OpenXmlExpressions);
                 else if (ext == ".pdf")
                     converter.ToPdf(htmlResult, outFile);
+                else if (ext == ".txt")
+                    converter.ToText(htmlResult, outFile);
                 else
                     WriteErrorAndWait(Messages.InvalidOutputExtensionMustBeHtmlDocxOrPdf);
 

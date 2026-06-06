@@ -1,0 +1,31 @@
+"Matriz de rigidez de viga — simbólico y numérico
+'Ejemplo que muestra: matriz como grilla 2D, derivada parcial, y modo simbólico #noc.
+
+#noc
+'== 1) Forma SIMBÓLICA (#noc): solo fórmulas, no calcula ==
+'Coeficientes de rigidez a flexión (Euler-Bernoulli):
+k_11 = 12*E*I/L^3
+k_12 = 6*E*I/L^2
+k_22 = 4*E*I/L
+k_24 = 2*E*I/L
+'Matriz de rigidez 4x4 (como grilla, simbólica):
+K = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+
+#equ
+'== 2) Forma NUMÉRICA (#equ): fórmula + resultado en grilla ==
+E = 200000
+I = 0.0001
+L = 3
+'Cada coeficiente: fórmula = valor
+k_11 = 12*E*I/L^3
+k_12 = 6*E*I/L^2
+k_22 = 4*E*I/L
+k_24 = 2*E*I/L
+'Matriz ensamblada (grilla 2D con valores):
+K = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+
+'== 3) Derivada parcial (función multivariable -> usa simbolo parcial) ==
+N(xi; eta) = (1 - xi)*(1 - eta)/4
+eta = 1
+'Derivada parcial respecto a xi (N depende de xi y eta -> simbolo parcial):
+dN_dxi = $Slope{N(xi; eta) @ xi = 0}

@@ -661,5 +661,25 @@ namespace Calcpad.Core
 
             return _lineNumbers[sourceLineNumber];
         }
+
+        //Inverso de GetUnwarpedLineNumber: dada una linea del codigo desenrollado (unwrapped),
+        //devuelve la linea fuente original y si esa linea proviene de un macro/include (expansion
+        //de mas de una linea). Permite navegar directo a la fuente cuando NO es de un macro.
+        public int GetSourceLineNumber(int unwarpedLineNumber, out bool fromMacro)
+        {
+            fromMacro = false;
+            if (unwarpedLineNumber < 1 || _lineNumbers.Count < 2)
+                return unwarpedLineNumber;
+
+            for (var k = 1; k < _lineNumbers.Count; k++)
+            {
+                if (unwarpedLineNumber <= _lineNumbers[k])
+                {
+                    fromMacro = _lineNumbers[k] - _lineNumbers[k - 1] > 1;
+                    return k;
+                }
+            }
+            return unwarpedLineNumber;
+        }
     }
 }

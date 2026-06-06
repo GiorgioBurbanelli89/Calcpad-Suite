@@ -1,0 +1,34 @@
+"Tests de #def — en línea y en bloque
+
+"== #def EN LÍNEA (cuerpo = una expresión) ==
+#def Cuadrado$(x$) = x$^2
+'Cuadrado de 5:' Cuadrado$(5)
+
+#def Suma$(a$; b$) = a$ + b$
+'Suma de 3 y 4:' Suma$(3; 4)
+
+#def Doble_pi$ = 2*π
+'Dos por pi:' Doble_pi$
+
+k = 10
+#def Escala$(x$) = k*x$
+'Escala de 2 (k=10):' Escala$(2)
+
+"== Macros anidadas ==
+#def Doble$(x$) = 2*x$
+#def Cuadruple$(x$) = Doble$(Doble$(x$))
+'Cuádruple de 3:' Cuadruple$(3)
+
+"== #def EN BLOQUE (una expresión, uso inline OK) ==
+#def Inercia$(b$; h$)
+b$*h$^3/12
+#end def
+'Inercia 20×30:' Inercia$(20; 30)
+
+"== #def EN BLOQUE con variable intermedia (llamar en su propia línea) ==
+#def Modulo$(b$; h$)
+I_aux = b$*h$^3/12
+I_aux/(h$/2)
+#end def
+'Módulo resistente 20×30 (la macro deja ver el paso intermedio):'
+Modulo$(20; 30)

@@ -774,7 +774,13 @@ namespace Calcpad.Core
                                 t.Order = Calculator.OperatorOrder[t.Index];
                         }
                     }
+                    //  Coerce an undefined identifier that matches a unit name (e.g. L = litre)
+                    //  into a unit token — but ONLY while calculating. Under #noc (symbolic
+                    //  display, IsCalculation == false) units play no numeric role, so a bare
+                    //  L/N/... must stay a VARIABLE (shown blue, like E and I) instead of being
+                    //  rendered as a unit (italic green).
                     if (!isDefinition &&
+                        _parser.IsCalculation &&
                         i >= assignmentIndex &&
                         t.Type == TokenTypes.Variable &&
                         !DefinedVariables.Contains(t.Content) &&

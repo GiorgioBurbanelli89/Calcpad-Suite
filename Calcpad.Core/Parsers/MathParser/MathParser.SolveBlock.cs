@@ -107,6 +107,25 @@ namespace Calcpad.Core
                 return TypeNames[(int)SolverTypes.Error];
             }
 
+            //  A derivative of a multivariable function (e.g. g(x; y)) is a PARTIAL
+            //  derivative, so it must render with ∂ instead of d. We detect this by
+            //  counting the distinct variables in the differentiated expression _items[0].
+            private bool IsPartialDerivative()
+            {
+                if (_items is null || _items.Length == 0 || _items[0].Rpn is null)
+                    return false;
+
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var t in _items[0].Rpn)
+                    if (t.Type == TokenTypes.Variable)
+                    {
+                        names.Add(t.Content);
+                        if (names.Count > 1)
+                            return true;
+                    }
+                return false;
+            }
+
             private void Parse()
             {
                 var targetUnits = _parser._targetUnits;
@@ -624,9 +643,10 @@ namespace Calcpad.Core
 
                     if (_type == SolverTypes.Slope || _type == SolverTypes.Derivative)
                     {
+                        var d = IsPartialDerivative() ? "\u2202" : "d";
                         return writer.AddBrackets(
                             string.Concat(
-                                writer.FormatDivision("<em>d</em>", $"<em>d</em>\u200A{_items[1].Html}", 0),
+                                writer.FormatDivision($"<em>{d}</em>", $"<em>{d}</em>\u200A{_items[1].Html}", 0),
                                 "&nbsp;",
                                 _items[0].Html), 1,' ','|') +
                             $"<span class=\"low\"><em>{_items[1].Input}</em>\u200A=\u200A{_items[2].Html}</span>";
@@ -713,8 +733,9 @@ namespace Calcpad.Core
 
                 if (_type == SolverTypes.Slope || _type == SolverTypes.Derivative)
                 {
+                    var d = IsPartialDerivative() ? "\u2202" : "d";
                     return writer.FormatSubscript(writer.AddBrackets(
-                        writer.FormatDivision(XmlWriter.Run("d"), $"{XmlWriter.Run("d")}{_items[1].Xml}", 0) +
+                        writer.FormatDivision(XmlWriter.Run(d), $"{XmlWriter.Run(d)}{_items[1].Xml}", 0) +
                             _items[0].Xml, 1, ' ', '|'),
                         $"{XmlWriter.Run(_items[1].Input)}{XmlWriter.Run("\u2009=\u2009")}{_items[2].Xml}");
                 }

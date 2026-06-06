@@ -550,7 +550,8 @@ namespace Calcpad.Core
             //  "v = …", "a = z"), then let the loop below expand inner formula variables.
             if (rpn.Length == 1 &&
                 rpn[0].Type == TokenTypes.Variable &&
-                _definitions.TryGetValue(rpn[0].Content, out var bareDef))
+                _definitions.TryGetValue(rpn[0].Content, out var bareDef) &&
+                IsFormula(bareDef))
             {
                 var assign = new Token("=", TokenTypes.Operator,
                     Calculator.OperatorOrder[Calculator.OperatorIndex['=']]);
@@ -581,16 +582,20 @@ namespace Calcpad.Core
 
             static bool IsFormula(Token[] def)
             {
-                //  Only a genuine *computed* expression (one containing an operator or a
-                //  function) is expanded. A plain literal (a = 2, v = [1; 2; 3]) and a simple
-                //  alias (z = x) keep their own symbol, so every named variable stays visible:
-                //  x = 3; z = x; a = z shows x, z and a — none collapsed away to "x".
+                //  Solo se expanden FORMULAS simbolicas (mas de un token / con variables):
+                //  EA_L = E*A/L , b = 4*E*I/L  ->  se reemplazan y se muestra la 2da igualdad.
+                //  NO se expanden:
+                //   - un alias de variable (z = x): mantiene su simbolo.
+                //   - un NUMERO puro / constante (E = 24850000, x = 3): mantiene su simbolo, asi
+                //     E sigue siendo E en E·A/L (no 24850000) y un caso aritmetico (2*x, x=3) no
+                //     cambia -> no se muestra sustitucion numerica.
+                //   - un literal vector/matriz (v = [1; 2; 3]): mantiene su simbolo (evita anidar).
+                if (def.Length == 1 && def[0].Type is TokenTypes.Variable or TokenTypes.Constant)
+                    return false;
                 foreach (var t in def)
-                    if (t.Type is not (TokenTypes.Constant or TokenTypes.Unit or
-                        TokenTypes.Variable or TokenTypes.Vector or TokenTypes.Matrix or
-                        TokenTypes.RowDivisor))
-                        return true;
-                return false;
+                    if (t.Type is TokenTypes.Vector or TokenTypes.Matrix or TokenTypes.RowDivisor)
+                        return false;
+                return true;
             }
 
             void ExpandInto(List<Token> target, Token[] def, HashSet<string> visited)

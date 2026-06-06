@@ -1,0 +1,9 @@
+"Módulo: propiedades de sección rectangular (incluible con #include)
+#def Area$(b$; h$) = b$*h$
+#def Inercia$(b$; h$) = b$*h$^3/12
+#def ModuloW$(b$; h$)
+Inercia$(b$; h$)/(h$/2)
+#end def
+#local
+'-- Sección de prueba del módulo (NO se incluye) --'
+Area$(10; 20)

@@ -1,0 +1,12 @@
+E = 200000
+I = 100000
+L = 3
+K_1 = 4*E*I/L
+k = [K_1; K_1|K_1; K_1]
+#noc
+"Forma simbólica:
+K_1
+k
+#equ
+"Valores numéricos:
+k

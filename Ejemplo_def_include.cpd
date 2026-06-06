@@ -1,0 +1,8 @@
+#include lib_secciones.cpd
+"#def + #include — macros desde otro archivo
+'Sección: b = 30 cm, h = 50 cm'
+b = 30
+h = 50
+'Área:' A = Area$(b; h)
+'Inercia:' I_x = Inercia$(b; h)
+'Módulo resistente:' W_x = ModuloW$(b; h)

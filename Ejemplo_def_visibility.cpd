@@ -1,0 +1,25 @@
+"Macros #def y control de visibilidad
+'Demostración de #def en línea y en bloque, y de los modos #equ / #val / #noc.
+
+"1) #def en línea
+#def Area$(b$; h$) = b$*h$
+'Área de sección 30×50 cm:' A = Area$(30; 50)
+
+"2) #def en bloque
+#def Inercia$(b$; h$)
+b$*h$^3/12
+#end def
+'Inercia de la misma sección:' I_x = Inercia$(30; 50)
+
+"3) Control de visibilidad
+E = 21000
+W = E*A
+'#equ — ecuación + sustitución + resultado (default):'
+#equ
+W
+'#val — solo el resultado:'
+#val
+W
+'#noc — solo simbólico, sin calcular:'
+#noc
+W

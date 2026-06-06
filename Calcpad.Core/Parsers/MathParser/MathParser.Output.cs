@@ -29,14 +29,32 @@ namespace Calcpad.Core
                 _assignmentPosition = 0;
                 _hasVariables = false;
                 Token[] rpn = _parser._rpn;
-                //  #noc (not calculated): expand reused variables into their symbolic
-                //  definitions so e.g. a matrix shows 4·E·I/L instead of K_1. Mirrors the
-                //  numeric-substitution gate used while calculating (Substitute setting on
-                //  and not #nosub). Calculated modes keep their numeric substitution path.
+                //  #noc (not calculated): build the symbolic substitution (reused variables
+                //  expanded into their definitions) as a SECOND form, appended after "=", so a
+                //  matrix shows  k = [k_1; k_2|...] = [4·E·I/L; ...]  — the named form AND the
+                //  expanded form, mirroring the numeric "input = substituted" display used while
+                //  calculating. The named (original) rpn is kept for the first form.
+                //  Only expand a plain literal of variable references / arithmetic / matrix
+                //  construction. Lines with a solver block ($Area/$Repeat), a function call, an
+                //  index or an input field are left alone: their tokens are bound by position to
+                //  _solveBlocks / function tables, so rewriting the stream desyncs those indices
+                //  and corrupts later evaluation (the Rectangular Slab FEA #noc integral →
+                //  IndexOutOfRange / NullReference). The expanded result is re-checked too.
+                //  #noc: se anexa "= <expandido>" SOLO cuando la sustitucion es SIMBOLICA
+                //  (reemplaza FORMULAS: EA_L -> E*A/L , K = [EA_L; ...] = [E*A/L; 12*E*Iz/L^3; ...]).
+                //  Las variables definidas como NUMERO puro (E = 24850000, x = 3) NO se sustituyen
+                //  (ver IsFormula en ExpandDefinitions), asi E queda simbolico y los casos puramente
+                //  aritmeticos (2*x con x=3) no cambian -> no se muestra segunda igualdad.
+                Token[] nocExpanded = null;
                 if (!_parser._isCalculated &&
                     _parser._settings.Substitute &&
-                    _parser.VariableSubstitution != VariableSubstitutionOptions.VariablesOnly)
-                    rpn = _parser.ExpandDefinitions(rpn);
+                    _parser.VariableSubstitution != VariableSubstitutionOptions.VariablesOnly &&
+                    IsSimpleLiteral(rpn))
+                {
+                    var expanded = _parser.ExpandDefinitions(rpn);
+                    if (!ReferenceEquals(expanded, rpn) && IsSimpleLiteral(expanded))
+                        nocExpanded = expanded;
+                }
                 OutputWriter writer = format switch
                 {
                     OutputWriter.OutputFormat.Html => new HtmlWriter(_parser._settings, _parser.Phasor),
@@ -99,6 +117,24 @@ namespace Calcpad.Core
 
                     if (_parser.VariableSubstitution != VariableSubstitutionOptions.SubstitutionsOnly)
                         _stringBuilder.Append(equation);
+
+                    //  #noc symbolic substitution (see top of Render): append "= <expanded>" so
+                    //  both the named form (k = [k_1; k_2|...]) and the expanded form
+                    //  ([4·E·I/L; ...]) show. For SubstitutionsOnly render the expanded form on
+                    //  its own (the named form was skipped above).
+                    if (nocExpanded != null)
+                    {
+                        if (_parser.VariableSubstitution == VariableSubstitutionOptions.SubstitutionsOnly)
+                            _stringBuilder.Append(RenderRpn(nocExpanded, false, writer, out _));
+                        else
+                        {
+                            //  false = renderiza por NOMBRE (E·A/L), no sustituye valores (E -> 24850000).
+                            //  Asi la 2da igualdad muestra la formula simbolica, no la numerica.
+                            var symSubst = RenderRpn(nocExpanded, false, writer, out _);
+                            if (!string.IsNullOrEmpty(symSubst))
+                                _stringBuilder.Append(assignment).Append(symSubst);
+                        }
+                    }
 
                     if (_parser._isCalculated)
                     {
@@ -172,6 +208,25 @@ namespace Calcpad.Core
 
             private static readonly sbyte PlusOrder = Calculator.OperatorOrder[Calculator.OperatorIndex['+']];
             private static readonly sbyte MinusOrder = Calculator.OperatorOrder[Calculator.OperatorIndex['-']];
+
+            //  True only for a plain literal of variable references / constants / arithmetic and
+            //  matrix-or-vector construction — the cases that expand safely for the #noc symbolic
+            //  substitution. Anything else (solver block, function call, index, input field) makes
+            //  it false so the expansion is skipped (see Render), avoiding solver-index corruption.
+            private static bool IsSimpleLiteral(Token[] rpn)
+            {
+                for (int i = 0; i < rpn.Length; ++i)
+                {
+                    var tt = rpn[i].Type;
+                    if (tt is not (TokenTypes.None or TokenTypes.Constant or TokenTypes.Variable
+                        or TokenTypes.Unit or TokenTypes.Vector or TokenTypes.Matrix
+                        or TokenTypes.RowDivisor or TokenTypes.Operator or TokenTypes.BracketLeft
+                        or TokenTypes.BracketRight or TokenTypes.SquareBracketLeft
+                        or TokenTypes.SquareBracketRight or TokenTypes.Divisor))
+                        return false;
+                }
+                return true;
+            }
 
             private string RenderRpn(Token[] rpn, bool substitute, OutputWriter writer, out bool hasOperators)
             {

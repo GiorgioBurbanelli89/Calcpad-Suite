@@ -17,7 +17,8 @@ namespace Calcpad
         {
             var appUrl = $"file:///{Program.AppPath.Replace("\\", "/")}/doc/";
             var templatePath =  $"{Program.AppPath}{_dirSeparator}doc{_dirSeparator}template{Program.AddCultureExt("html")}";
-            _htmlWorksheet = File.ReadAllText(templatePath).Replace("jquery", appUrl + "jquery");
+            _htmlWorksheet = File.ReadAllText(templatePath)
+                .Replace("https://calcpad.local/", appUrl);
         }
 
         internal void ToHtml(string html, string path)
