@@ -1,7 +1,23 @@
-# Calcpad Readme  
-  
-Project Website: [https://calcpad.eu](https://calcpad.eu)  
-  
+# Calcpad Suite
+
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-blue)](https://github.com/GiorgioBurbanelli89/Calcpad-Suite/releases/tag/v1.0.0)
+[![Descargar instalador](https://img.shields.io/badge/%E2%AC%87%20Descargar-Instalador%20Windows-success)](https://github.com/GiorgioBurbanelli89/Calcpad-Suite/releases/download/v1.0.0/Calcpad-Suite-Setup-1.0.0.exe)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-green)](#licensing-and-terms-of-use)
+
+**Calcpad Suite** es un *fork* de [**Calcpad**](https://codeberg.org/proektsoft/Calcpad) (PROEKTSOFT EOOD, licencia MIT): una calculadora programable, libre y gratuita, para cálculo matemático y de ingeniería, con generador de reportes HTML. Conserva toda la potencia de Calcpad y suma mejoras propias orientadas al cálculo estructural y la docencia.
+
+> ⚙️ **Instalación en un paso:** descargá **[Calcpad-Suite-Setup-1.0.0.exe](https://github.com/GiorgioBurbanelli89/Calcpad-Suite/releases/download/v1.0.0/Calcpad-Suite-Setup-1.0.0.exe)** y ejecutalo. El instalador es *self-contained*: **trae el runtime .NET 10 embebido**, no necesitás instalar .NET por separado. Requiere Windows 10/11 de 64 bits.
+
+## Novedades del fork (v1.0.0)
+
+- **`#noc` simbólico** — muestra las igualdades de forma **simbólica** (p. ej. `E·A/L`) sin sustituir las constantes ni expandir la aritmética; los límites de `$Integral{… @ x = a : b}` también quedan simbólicos. Pensado para deducir fórmulas en notas de cálculo y material docente.
+- **Rebrand a "Calcpad Suite"** — nuevo nombre, ícono y numeración de versión **1.0.0**.
+- **Instalador *self-contained*** — runtime .NET 10 embebido; instala app de escritorio (WPF) **+ CLI** y asocia los archivos `.cpd`.
+
+> Este fork parte de Calcpad y respeta su licencia MIT. El crédito del motor y la documentación base es de PROEKTSOFT EOOD; ver [Créditos](#acknowledgments) y [Licencia](#licensing-and-terms-of-use).
+
+---
+
 Calcpad is free software for mathematical and engineering calculations. It represents a flexible and modern programmable calculator with Html report generator. It is simple and easy to use, but it also includes many advanced features:  
   
 * real and complex numbers (rectangular and polar-phasor formats);
@@ -36,9 +52,36 @@ This software is developed using the C# programming language and the latest comp
 ## Fields of application  
 This software is suitable for engineers and other professionals that need to perform repetitive calculations and present them in official documentation such as calculation notes. They can automate this task efficiently by creating powerful and reliable Calcpad worksheets. It can also help teachers to prepare calculation examples, papers, manuals, books etc. Students can use it to solve various problems, prepare homeworks, theses etc.  
   
-## Installation  
-The installation is performed by the automated setup program [calcpad-VM-setup-en-x64.exe](https://calcpad.eu/download/calcpad-VM-setup-en-x64.zip). Follow the instruction of the setup wizard. The software requires a 64 bit computer with Windows 10/11 and [Microsoft .NET Desktop Runtime 10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).  
-You can also use Calcpad directly in the browser from our website: [https://calcpad.eu/Ide](https://calcpad.eu/Ide)  
+## Instalación
+
+Descargá el instalador desde la sección **[Releases](https://github.com/GiorgioBurbanelli89/Calcpad-Suite/releases)** y ejecutalo:
+
+**➡ [Calcpad-Suite-Setup-1.0.0.exe](https://github.com/GiorgioBurbanelli89/Calcpad-Suite/releases/download/v1.0.0/Calcpad-Suite-Setup-1.0.0.exe)** (Windows 10/11 x64)
+
+A diferencia de Calcpad original, este instalador es **self-contained**: incluye el runtime de .NET 10, así que **no hace falta instalar .NET aparte**. El asistente instala la app de escritorio, el CLI (`Cli.exe`) y asocia los archivos `.cpd`.
+
+> El motor original de Calcpad también puede usarse en el navegador desde el sitio oficial: [https://calcpad.eu/Ide](https://calcpad.eu/Ide).
+
+## Manual y documentación
+
+El manual completo y la documentación heredada de Calcpad están en la carpeta [`Help/`](Help) y en [`Calcpad.Wpf/doc/`](Calcpad.Wpf/doc):
+
+| Documento | Archivo | Descripción |
+|-----------|---------|-------------|
+| **Manual completo** (PDF, ~85 pág.) | `Help/calcpad-readme.pdf` | El manual de referencia (el mismo "CalcPad Manual.pdf"). |
+| Referencia rápida | `Help/calcpad-quick-reference.pdf` | Resumen de sintaxis en pocas páginas. |
+| Ayuda de la app | `Calcpad.Wpf/doc/help.html` · `help.pdf` | Ayuda integrada (también en `.docx`, multiidioma: EN/BG/ZH). |
+
+### ¿Cómo se generó el manual?
+
+El manual **no se escribe a mano en PDF**: se redacta en **Microsoft Word** y se exporta. El flujo en el repo upstream es:
+
+1. **Fuente editable:** `Help/calcpad-readme.docx` (Word) — ahí vive el texto, las fórmulas y las imágenes (`Help/Images/`).
+2. **Exportación a PDF:** desde Word/la propia app se genera `Help/calcpad-readme.pdf` (el manual de 85 páginas). El export a PDF de Calcpad usa [wkhtmltopdf](https://wkhtmltopdf.org/).
+3. **Versión web/HTML:** `Calcpad.Wpf/doc/readme.html` y `help.html` son las versiones HTML de la misma documentación (renderizadas con una plantilla `template.html` + `jquery`).
+4. **Versión Markdown:** este propio `README.md` es la versión Markdown del mismo contenido, que GitHub/Codeberg muestran en la portada del repositorio.
+
+En resumen: **un único contenido fuente (`.docx`) → PDF (manual) + HTML (ayuda y web) + Markdown (README)**. La referencia rápida (`calcpad-quick-reference.docx → .pdf`) sigue el mismo patrón.
   
 ## Licensing and terms of use  
 This software is free for both commercial and non-commercial use. It is distributed under the MIT license:  
