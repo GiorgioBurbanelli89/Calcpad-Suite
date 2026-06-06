@@ -1,0 +1,208 @@
+"Calcpad Suite — Manual de Elementos Finitos (MEF)
+'<p style="text-align:center"><b>Versión 1.0.0</b> · Manual en español orientado al Método de los Elementos Finitos</p>
+'<p style="text-align:center">Escrito como una hoja Calcpad: el mismo documento se calcula y se exporta a HTML, PDF o Word.</p>
+'<hr/>
+
+'<h2>0. Cómo usar este manual</h2>
+'<p>Calcpad Suite es una calculadora programable: escribís el código a la izquierda y al pulsar <b>F5</b> aparece el reporte a la derecha. Este manual usa tres modos de visualización:</p>
+'<ul>
+'<li><b>#equ</b> — modo normal: muestra la fórmula y su resultado numérico.</li>
+'<li><b>#noc</b> — modo simbólico (novedad de Calcpad Suite): muestra las igualdades simbólicas (por ejemplo E·A/L) sin sustituir constantes ni resolver la aritmética. Ideal para deducir fórmulas.</li>
+'<li><b>#val</b> — solo el valor, sin el nombre de la variable.</li>
+'</ul>
+'<hr/>
+
+"1. Fundamentos rápidos
+'<h3>1.1 Variables y unidades</h3>
+'<p>Una variable se define con <b>=</b>. Escribir la variable sola muestra su valor:</p>
+E = 210000000
+'<p>Se pueden usar unidades del SI directamente (kN, m, MPa…). Una expresión sola se muestra como "nombre = valor unidad":</p>
+b = 0.30m
+h = 0.50m
+A = b*h
+'<h3>1.2 Comentarios y texto</h3>
+'Una línea que empieza con comilla simple es texto.
+'Para intercalar el valor de una variable se cierra el texto y se escribe la variable. Ejemplo:
+'área de la sección:' A
+'<h3>1.3 Subíndices</h3>
+'<p>El guion bajo crea subíndices: k_11, σ_max, u_i. No hace falta HTML.</p>
+'<hr/>
+
+"2. Vectores y matrices
+'<h3>2.1 Sintaxis</h3>
+'<p>Dentro de corchetes: el punto y coma <b>;</b> separa columnas y la barra <b>|</b> separa filas.</p>
+'<p>Vector (columna de 3):</p>
+v = [1; 2; 3]
+'<p>Matriz 2×2 (dos filas separadas por barra):</p>
+M = [4; 1 | 2; 3]
+'<h3>2.2 Funciones esenciales para MEF</h3>
+'<p>Estas son las que más se usan al programar elementos finitos:</p>
+'<ul>
+'<li><b>transpose(M)</b> — transpuesta</li>
+'<li><b>inverse(M)</b> — inversa</li>
+'<li><b>lsolve(A; b)</b> — resuelve el sistema lineal A·x = b (este es el corazón del MEF)</li>
+'<li><b>identity(n)</b> — matriz identidad n×n</li>
+'<li><b>matrix(m; n)</b> — matriz de ceros m×n</li>
+'<li><b>submatrix(M; i1; i2; j1; j2)</b> — extrae el bloque de filas i1..i2 y columnas j1..j2</li>
+'<li><b>augment(A; B)</b> — une matrices por columnas; join_rows / join_cols para vectores</li>
+'</ul>
+'<p>Ejemplo: resolver el sistema M·x = b con b = [5; 11]</p>
+b = [5; 11]
+x = lsolve(M; b)
+'<p>Comprobación: M·x debe reproducir b</p>
+M*x
+'<hr/>
+
+"3. La idea del Método de los Elementos Finitos
+'<p>En análisis estructural lineal todo se reduce a un sistema:</p>
+'<p style="text-align:center"><b>K · u = f</b></p>
+'<p>donde <b>K</b> es la matriz de rigidez global, <b>u</b> los desplazamientos nodales (incógnitas) y <b>f</b> las fuerzas nodales. El procedimiento es siempre el mismo:</p>
+'<ol>
+'<li>Formar la matriz de rigidez de cada elemento (local).</li>
+'<li>Rotarla al sistema global si hace falta.</li>
+'<li>Ensamblar todas en la matriz global K.</li>
+'<li>Aplicar las condiciones de contorno (apoyos).</li>
+'<li>Resolver K·u = f con <b>lsolve</b>.</li>
+'<li>Recuperar reacciones y esfuerzos.</li>
+'</ol>
+'<hr/>
+
+"4. Elemento barra axial (1D)
+'<p>Barra de área A, módulo E y longitud L, con dos grados de libertad axiales u_1 y u_2.</p>
+'<h3>4.1 Funciones de forma</h3>
+#noc
+'<p>Con la coordenada local x de 0 a L:</p>
+N_1 = 1 - x/L
+N_2 = x/L
+'<p>La matriz de deformación B es la derivada de las funciones de forma:</p>
+B = [-1/L; 1/L]
+'<h3>4.2 Rigidez axial (simbólica)</h3>
+'<p>k = ∫ Bᵀ·E·A·B dx sobre la longitud da el coeficiente axial:</p>
+k_a = E*A/L
+'<p>Matriz de rigidez de la barra (2×2):</p>
+K_barra = [k_a; -k_a | -k_a; k_a]
+#equ
+'<h3>4.3 Verificación numérica</h3>
+A = 0.01
+E = 210000000
+L = 2
+k_a = E*A/L
+K_barra = [k_a; -k_a | -k_a; k_a]
+'<hr/>
+
+"5. Elemento de cercha (barra 2D con rotación)
+'<p>La misma barra axial, pero orientada un ángulo θ en el plano. Cada nodo tiene dos GDL (u, v), por lo que la matriz es 4×4. Con c = cos θ y s = sen θ:</p>
+#noc
+#deg
+c = cos(θ)
+s = sin(θ)
+k_a = E*A/L
+'<p>Matriz de rigidez global de la cercha (GDL: u_1, v_1, u_2, v_2):</p>
+K_cercha = k_a*[c^2; c*s; -c^2; -c*s | c*s; s^2; -c*s; -s^2 | -c^2; -c*s; c^2; c*s | -c*s; -s^2; c*s; s^2]
+#equ
+'<h3>5.1 Verificación numérica (barra a 30°)</h3>
+#deg
+A = 0.01
+E = 210000000
+L = 2
+θ = 30
+c = cos(θ)
+s = sin(θ)
+k_a = E*A/L
+K_cercha = k_a*[c^2; c*s; -c^2; -c*s | c*s; s^2; -c*s; -s^2 | -c^2; -c*s; c^2; c*s | -c*s; -s^2; c*s; s^2]
+'<hr/>
+
+"6. Elemento viga (Euler-Bernoulli)
+'<p>Viga de 2 nodos con flexión pura: cada nodo tiene desplazamiento transversal v y giro θ. GDL: v_1, θ_1, v_2, θ_2.</p>
+'<h3>6.1 Funciones de forma de Hermite</h3>
+#noc
+#rad
+'<p>Con ξ = x/L (de 0 a 1):</p>
+H_1 = 1 - 3*ξ^2 + 2*ξ^3
+H_2 = L*(ξ - 2*ξ^2 + ξ^3)
+H_3 = 3*ξ^2 - 2*ξ^3
+H_4 = L*(-ξ^2 + ξ^3)
+'<h3>6.2 Coeficientes de rigidez</h3>
+k_11 = 12*E*I/L^3
+k_12 = 6*E*I/L^2
+k_22 = 4*E*I/L
+k_24 = 2*E*I/L
+'<p>Matriz de rigidez de la viga (4×4):</p>
+K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+#equ
+'<h3>6.3 Verificación numérica</h3>
+E = 210000000
+I = 0.0001
+L = 3
+k_11 = 12*E*I/L^3
+k_12 = 6*E*I/L^2
+k_22 = 4*E*I/L
+k_24 = 2*E*I/L
+K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+'<hr/>
+
+"7. Elemento de pórtico plano (frame 2D)
+'<p>Combina la barra axial y la viga: 3 GDL por nodo (u, v, θ), matriz 6×6. GDL: u_1, v_1, θ_1, u_2, v_2, θ_2.</p>
+#noc
+a = E*A/L
+b = 12*E*I/L^3
+c = 6*E*I/L^2
+d = 4*E*I/L
+e = 2*E*I/L
+'<p>Matriz de rigidez del pórtico en ejes locales (6×6):</p>
+K_frame = [a; 0; 0; -a; 0; 0 | 0; b; c; 0; -b; c | 0; c; d; 0; -c; e | -a; 0; 0; a; 0; 0 | 0; -b; -c; 0; b; -c | 0; c; e; 0; -c; d]
+#equ
+'<hr/>
+
+"8. Ejemplo completo 1 — Dos barras axiales en serie
+'<p>Tres nodos en línea. Barra 1 une nodos 1-2, barra 2 une nodos 2-3, ambas con rigidez k = E·A/L. El nodo 1 está empotrado (u_1 = 0) y en el nodo 3 actúa una fuerza P.</p>
+E = 210000000
+A = 0.01
+L = 2
+P = 100
+k = E*A/L
+'<p>Rigidez global 3×3 (ensamble de las dos barras; la barra del medio suma 2k en el nodo compartido):</p>
+K_g = [k; -k; 0 | -k; 2*k; -k | 0; -k; k]
+'<p>Aplicamos la condición de contorno u_1 = 0 eliminando fila y columna 1 (quedan los GDL 2 y 3):</p>
+K_red = submatrix(K_g; 2; 3; 2; 3)
+'<p>Fuerzas en los GDL libres (nodo 2 sin carga, nodo 3 con P):</p>
+f_red = [0; P]
+'<p>Resolvemos K_red · u = f_red:</p>
+u_red = lsolve(K_red; f_red)
+'<p>Solución esperada (resortes en serie): u_2 = P/k y u_3 = 2·P/k.</p>
+u2_teorico = P/k
+u3_teorico = 2*P/k
+'<hr/>
+
+"9. Ejemplo completo 2 — Viga en voladizo con carga puntual
+'<p>Una viga empotrada en el nodo 1 y libre en el nodo 2, con una carga P hacia abajo en el extremo libre. Usamos un solo elemento viga.</p>
+E = 210000000
+I = 0.0001
+L = 3
+P = 10
+'<p>Coeficientes y matriz completa 4×4 (GDL: v_1, θ_1, v_2, θ_2):</p>
+k_11 = 12*E*I/L^3
+k_12 = 6*E*I/L^2
+k_22 = 4*E*I/L
+k_24 = 2*E*I/L
+K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+'<p>Empotramiento: v_1 = 0 y θ_1 = 0. Quedan los GDL 3 y 4 (v_2, θ_2):</p>
+K_red = submatrix(K_viga; 3; 4; 3; 4)
+'<p>Fuerza: carga -P en v_2, momento nulo en θ_2:</p>
+f_red = [-P; 0]
+'<p>Desplazamiento y giro del extremo:</p>
+u_red = lsolve(K_red; f_red)
+'<p>Comparación con la solución analítica de resistencia de materiales:</p>
+v2_teorico = -P*L^3/(3*E*I)
+θ2_teorico = -P*L^2/(2*E*I)
+'<p>Los valores de u_red deben coincidir con v2_teorico y θ2_teorico.</p>
+'<hr/>
+
+"10. Referencia rápida
+'<p><b>Directivas de visualización:</b> #equ (fórmula+valor) · #noc (simbólico) · #val (solo valor) · #hide / #show.</p>
+'<p><b>Ángulos:</b> #deg (grados) · #rad (radianes).</p>
+'<p><b>Cálculo:</b> $Slope{f(x) @ x = a} derivada · $Area{f(x) @ x = a : b} integral · $Root, $Find, $Sum, $Product.</p>
+'<p><b>Matrices:</b> transpose · inverse · lsolve(A; b) · identity(n) · matrix(m; n) · submatrix · augment · join_rows · join_cols · determinant.</p>
+'<p><b>Exportar:</b> el reporte se guarda en HTML, PDF (impresión del WebView) o Word (.docx) desde la barra de herramientas.</p>
+'<hr/>
+'<p style="text-align:center"><i>Calcpad Suite es un fork de Calcpad (PROEKTSOFT EOOD, MIT). Manual elaborado para Hekatan Struct.</i></p>

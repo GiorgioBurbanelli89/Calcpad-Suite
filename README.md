@@ -68,7 +68,8 @@ El manual completo y la documentación heredada de Calcpad están en la carpeta 
 
 | Documento | Archivo | Descripción |
 |-----------|---------|-------------|
-| **Manual completo** (PDF, ~85 pág.) | `Help/calcpad-readme.pdf` | El manual de referencia (el mismo "CalcPad Manual.pdf"). |
+| **🇪🇸 Manual de Elementos Finitos (ES)** | [`Manual/Manual_Calcpad_Suite_FEM_ES.pdf`](Manual/Manual_Calcpad_Suite_FEM_ES.pdf) · [`.cpd`](Manual/Manual_Calcpad_Suite_FEM_ES.cpd) | **Manual propio en español** orientado al MEF: barra, cercha, viga, pórtico, ensamble y solución `K·u=f` con ejemplos verificados. |
+| **Manual completo** (PDF, ~85 pág.) | `Help/calcpad-readme.pdf` | El manual de referencia original de Calcpad (el mismo "CalcPad Manual.pdf"). |
 | Referencia rápida | `Help/calcpad-quick-reference.pdf` | Resumen de sintaxis en pocas páginas. |
 | Ayuda de la app | `Calcpad.Wpf/doc/help.html` · `help.pdf` | Ayuda integrada (también en `.docx`, multiidioma: EN/BG/ZH). |
 
