@@ -3268,6 +3268,11 @@ namespace Calcpad.Core
 
         internal virtual HpVector LSolve(HpVector vector)
         {
+            //Intenta LU nativo (Intel MKL / OpenBLAS, LAPACKE_dgesv con pivoteo parcial).
+            //Si no hay LAPACK, n es chico, o la matriz es singular -> LU administrado.
+            if (TryLuSolveNative(vector.Raw, out var xn))
+                return new(xn, _units);
+
             var LU = GetLU(out int[] indexes, out double minPivot, out double _) ??
                 throw Exceptions.MatrixSingular();
 
@@ -3277,6 +3282,37 @@ namespace Calcpad.Core
             var x = new double[_rowCount];
             FwdAndBackSubst(LU, indexes, vector, x);
             return new(x, _units);
+        }
+
+        //Resuelve A*x = b por LU nativo (LAPACKE_dgesv). Densifica A a row-major (dgesv la
+        //sobreescribe con la LU). Devuelve false si no hay LAPACK nativo, no es cuadrada,
+        //n es chico, o info != 0 (singular) -> el llamador cae al LU administrado.
+        private unsafe bool TryLuSolveNative(double[] b, out double[] x)
+        {
+            x = null;
+            var n = _rowCount;
+            if (!LapackInterop.Available || n != _colCount || n < LapackInterop.LapackThreshold)
+                return false;
+
+            var a = new double[n * n];
+            for (int i = 0; i < n; ++i)
+            {
+                int off = i * n;
+                for (int j = 0; j < n; ++j)
+                    a[off + j] = GetValue(i, j);
+            }
+            var xx = new double[n];
+            Array.Copy(b, xx, n);
+            var ipiv = new int[n];
+            int info;
+            fixed (double* pA = a, pX = xx)
+            fixed (int* pIpiv = ipiv)
+                info = NativeBlas.Dgesv(NativeBlas.LapackRowMajor, n, 1, pA, n, pIpiv, pX, 1);
+
+            if (info != 0)
+                return false;                //singular o error -> fallback managed
+            x = xx;
+            return true;
         }
 
         internal virtual HpMatrix MSolve(HpMatrix M)

@@ -41,6 +41,11 @@ namespace Calcpad.Core
         public bool ShowWarnings { get; set; } = true;
         public readonly List<string> OpenXmlExpressions = new(100);
 
+        //Live "graph animation": receives the HTML of a plot emitted under #hide inside a loop, so the WPF can
+        //show it evolving in place (replace-in-place) without stacking it in the document. Null (default, CLI/Calcpad VM)
+        //= disabled -> hidden plots are skipped as usual and the final HtmlResult is byte-identical to native Calcpad.
+        public Action<string> LiveFrameOut { get; set; }
+
         static ExpressionParser()
         {
             foreach (var c in ";|&@:({[") IsLineExtension[c] = true;
@@ -214,7 +219,11 @@ namespace Calcpad.Core
                 if (s.StartsWith("$plot", StringComparison.OrdinalIgnoreCase) ||
                     s.StartsWith("$map", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (_isVisible && IsEnabled())
+                    //Live "graph animation": a plot under #hide inside a loop is computed and streamed to the
+                    //live viewer (replace-in-place) WITHOUT going into _sb -> clean final doc. #show = normal (into _sb).
+                    //Only active when LiveFrameOut is set (WPF); CLI/Calcpad VM leave LiveFrameOut null -> hidden plot skipped.
+                    var liveHidden = !_isVisible && LiveFrameOut is not null && _loops.Count > 0;
+                    if ((_isVisible || liveHidden) && IsEnabled())
                     {
                         PlotParser plotParser;
                         if (s.StartsWith("$p", StringComparison.OrdinalIgnoreCase))
@@ -226,7 +235,10 @@ namespace Calcpad.Core
                         {
                             _parser.IsPlotting = true;
                             var s1 = plotParser.Parse(s, _calculate);
-                            _sb.Append(InsertAttribute(s1, HtmlId));
+                            if (_isVisible)
+                                _sb.Append(InsertAttribute(s1, HtmlId));
+                            else
+                                LiveFrameOut(s1); //#hide in loop -> animate in the live viewer only
                             _parser.IsPlotting = false;
                         }
                         catch (MathParserException ex)

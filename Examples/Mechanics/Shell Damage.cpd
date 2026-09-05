@@ -1,0 +1,105 @@
+"Shell Damage - Layered RC Shell Section (Moment-Curvature with Concrete Damage)
+'<hr/>
+'A reinforced-concrete <b>shell/plate</b> section (per metre of width) is analysed by <b>layers</b>
+'(<i>layered shell section</i>). The concrete of every layer follows the same uniaxial
+'<b>damaged-elasticity</b> law as the <i>Concrete Damage</i> example, so as bending grows the most
+'compressed layers <b>soften</b> and their scalar damage rises - this is the <b>"shell damage"</b>.
+'<p style="text-align:center"><b>ε(z) = ε_0 + κ·z</b>,&ensp; plane section; axial equilibrium <b>N(ε_0) = 0</b> fixes the neutral axis.</p>
+'Sign convention: tension is <b>ε &gt; 0</b> (positive), compression is <b>ε &lt; 0</b> (negative).
+'<h3>Material properties (concrete = same as Concrete Damage)</h3>
+'Elastic modulus -'E = 30000
+'Compressive strength (MPa) -'f_c = 30
+'Compressive peak strain -'ε_c0 = 0.002
+'Compressive ultimate strain -'ε_cu = 0.0035
+'Tensile strength (MPa) -'f_t = 3
+'Tensile cracking strain -'ε_t0 = f_t/E
+'Tensile softening characteristic strain -'ε_tf = 0.0005
+'Compressive softening slope (residual 0.2·f_c at ε_cu) -'Z = (1 - 0.2)/(ε_cu - ε_c0)
+'Numerical guard around ε = 0 -'ε_tol = 0.000001
+'Steel elastic modulus (MPa) -'E_s = 200000
+'Steel yield strength (MPa) -'f_y = 420
+'<h3>Constitutive laws (stress in MPa)</h3>
+'<b>Concrete</b>, tension (ε ≥ 0): σ = E·ε if ε ≤ ε_t0 (elastic), else σ = f_t·exp(−(ε−ε_t0)/ε_tf) (exponential softening).
+'<b>Concrete</b>, compression (ε &lt; 0, x = −ε): Kent-Park/Hognestad parabola up to ε_c0, then linear softening to residual 0.2·f_c.
+'<b>Steel</b>: elasto-plastic, σ_s(ε) = clamp(E_s·ε, −f_y, f_y).
+#hide
+'Concrete tensile branch
+σ_t(ε) = if(ε ≤ ε_t0; E*ε; f_t*exp(-(ε - ε_t0)/ε_tf))
+'Concrete compressive branch, argument x = |ε|
+σ_c(x) = if(x ≤ ε_c0; -f_c*(2*(x/ε_c0) - (x/ε_c0)^2); -f_c*max(0.2; 1 - Z*(x - ε_c0)))
+'Full concrete stress-strain law
+σ(ε) = if(ε ≥ 0; σ_t(ε); σ_c(-ε))
+'Scalar concrete damage: d = 1 − σ/(E·ε), clamped to [0, 1], d = 0 at ε = 0
+d(ε) = if(abs(ε) < ε_tol; 0; min(1; max(0; 1 - σ(ε)/(E*ε))))
+'Steel elasto-plastic law
+σ_s(ε) = min(f_y; max(-f_y; E_s*ε))
+#show
+'<h3>Section (per metre of width), discretised into concrete layers</h3>
+'Thickness (mm) -'t = 200
+'Width (mm) -'b = 1000
+'Number of concrete layers -'n_c = 20
+'Layer thickness (mm) -'dz = t/n_c
+'Reinforcement area per face (mm²/m) -'A_s = 1000
+'Concrete cover (mm) -'cover = 25
+'Steel lever arm from mid-surface (mm) -'z_s = t/2 - cover
+#hide
+'Centroid height of concrete layer i (measured from the mid-surface)
+z(i) = -t/2 + dz*(i - 0.5)
+#show
+'<h3>Layered equilibrium of the section</h3>
+'For a given curvature <b>κ</b> the strain of layer <var>i</var> is ε_0 + κ·z(i). The axial force is the
+'sum over concrete layers plus the two steel faces:
+'<p style="text-align:center"><b>N(ε_0) = Σ σ(ε_0+κ·z_i)·b·dz + σ_s(ε_0+κ·z_s)·A_s + σ_s(ε_0−κ·z_s)·A_s</b></p>
+'and the bending moment (per metre) is
+'<p style="text-align:center"><b>M = Σ σ(ε_0+κ·z_i)·b·dz·z_i + σ_s(ε_0+κ·z_s)·A_s·z_s − σ_s(ε_0−κ·z_s)·A_s·z_s</b></p>
+#hide
+'Axial force of the whole section as a function of the centroid strain ε_0 (uses the current global κ)
+N(ε_0) = $Sum{σ(ε_0 + κ*z(i))*b*dz @ i = 1 : n_c} + σ_s(ε_0 + κ*z_s)*A_s + σ_s(ε_0 - κ*z_s)*A_s
+'Bending moment of the whole section (N·mm) as a function of the centroid strain ε_0
+M_sec(ε_0) = $Sum{σ(ε_0 + κ*z(i))*b*dz*z(i) @ i = 1 : n_c} + σ_s(ε_0 + κ*z_s)*A_s*z_s - σ_s(ε_0 - κ*z_s)*A_s*z_s
+#show
+'The centroid strain <b>ε_0</b> is found from axial equilibrium <b>N(ε_0) = 0</b> with a root search, and the
+'compression-fibre damage is read at the top surface <b>z = −t/2</b>: d_comp = d(ε_0 − κ·t/2).
+'<h3>Validation table (reference curvatures)</h3>
+'Reference curvatures κ (1/mm) swept to evaluate the section (peak moment ≈ 72.3 kN·m/m at κ ≈ 0.0000164):
+κ_ref = [0.000005; 0.00001; 0.000015; 0.0000164; 0.00002; 0.00003; 0.00004]
+#hide
+N_r = len(κ_ref)
+M_ref = vector(N_r)
+d_ref = vector(N_r)
+#for k = 1 : N_r
+	κ = κ_ref.k
+	ε_0 = $Root{N(ε_0) @ ε_0 = -0.01 : 0.01}
+	M_ref.k = M_sec(ε_0)/1000000
+	d_ref.k = d(ε_0 - κ*t/2)
+#loop
+#show
+'Curvature vector κ (1/mm) -'κ_ref
+'Moment vector M (kN·m/m) -'M_ref
+'Compression-fibre damage vector d_comp -'d_ref
+'The moment climbs to its peak ≈ 72.3 kN·m/m near κ ≈ 0.0000164 and then <b>softens</b> while the damage keeps growing.
+'<h3>Moment-curvature and damage sweep</h3>
+'Continuous sweep of the curvature to build the response curves:
+#hide
+N_p = 160
+κ_max = 0.00004
+κ_v = vector(N_p)
+M_v = vector(N_p)
+d_v = vector(N_p)
+#for j = 1 : N_p
+	κ = κ_max*(j - 1)/(N_p - 1)
+	ε_0 = $Root{N(ε_0) @ ε_0 = -0.01 : 0.01}
+	κ_v.j = κ
+	M_v.j = M_sec(ε_0)/1000000
+	d_v.j = d(ε_0 - κ*t/2)
+#loop
+PlotWidth = 500
+PlotHeight = 300
+PlotSVG = 1
+#show
+'<h3>(a) Moment-curvature response M vs κ</h3>
+'Bending moment per metre (kN·m/m) versus curvature κ (1/mm); the curve rises to the peak and then softens by concrete damage:
+$Plot{κ_v.i|M_v.i @ i = 1 : N_p}
+'<h3>(b) Damage evolution in the compression fibre d_comp vs κ</h3>
+'Scalar concrete damage of the most compressed layer (top surface) growing towards 1 as the shell softens:
+$Plot{κ_v.i|d_v.i @ i = 1 : N_p}

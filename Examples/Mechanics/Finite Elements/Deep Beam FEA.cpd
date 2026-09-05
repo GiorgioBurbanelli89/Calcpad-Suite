@@ -137,17 +137,15 @@ K_e'MN/m
 'Boundary conditions
 'Supports
 'Number of elements along the supported edge -'n_S = len(e_S)
-'Element′s joint springs stiffness factors
-#noc
-K_s,j(e) = l_1/2*$Area{N_j(ξ; -1)*s(x_c.e + ξ*l_1/2) @ ξ = -1 : 1}', 'j = 1', '3
+'Element′s joint springs stiffness factors (general form for <i>j</i> = 1, 3):
+'<p style="margin-left:1em"><i>K</i><sub>s,<i>j</i></sub>(<i>e</i>) = <i>l</i><sub>1</sub>/2·∫<sub>-1</sub><sup>1</sup> <i>N<sub>j</sub></i>(<i>ξ</i>; -1)·<i>s</i>(<i>x</i><sub>c,<i>e</i></sub> + <i>ξ</i>·<i>l</i><sub>1</sub>/2) d<i>ξ</i></p>
 #equ
 'Results for element 1
 K_s,1(e) = l_1/2*$Area{N_1(ξ; -1)*s(x_c.e + ξ*l_1/2) @ ξ = -1 : 1}','K_s,1(1)'MN/m
 K_s,3(e) = l_1/2*$Area{N_3(ξ; -1)*s(x_c.e + ξ*l_1/2) @ ξ = -1 : 1}','K_s,3(1)'MN/m
 'Number of elements along the loaded edge -'n_L = len(e_L)
-'Element load vector
-#noc
-F_j(e) = l_1/2*$Area{N_j(ξ; 1)*q(x_c.e + ξ*l_1/2) @ ξ = -1 : 1}', 'j = 2', '4
+'Element load vector (general form for <i>j</i> = 2, 4):
+'<p style="margin-left:1em"><i>F<sub>j</sub></i>(<i>e</i>) = <i>l</i><sub>1</sub>/2·∫<sub>-1</sub><sup>1</sup> <i>N<sub>j</sub></i>(<i>ξ</i>; 1)·<i>q</i>(<i>x</i><sub>c,<i>e</i></sub> + <i>ξ</i>·<i>l</i><sub>1</sub>/2) d<i>ξ</i></p>
 #val
 'Results for element 'e = e_L.(n_l/2)
 #equ

@@ -1,0 +1,29 @@
+"Pushover bilineal real — columna voladizo RC (gráfica viva)
+'La curva de capacidad se TRAZA mientras itera (todo bajo #hide -> no se apila).
+'F5 y observa: solo se ve la gráfica animándose, no las operaciones.
+'Mismo script en Calcpad VM: oculta el loop, muestra la curva final.
+'--- Columna en voladizo de hormigon armado ---
+H = 3                       'm   altura libre
+b = 0.4                     'm   ancho seccion
+h = 0.4                     'm   canto seccion
+E = 25000000                'kN/m2  modulo elastico (25 GPa) — NO usar 25e6
+Iz = b*h^3/12               'm4  inercia de la seccion
+k = 3*E*Iz/H^3              'kN/m  rigidez elastica del voladizo (carga en punta)
+My = 150                    'kN·m momento plastico de la seccion
+Vy = My/H                   'kN   cortante de fluencia (My = Vy·H)
+d_y = Vy/k                  'm    desplazamiento de fluencia
+alpha = 0.03                '     endurecimiento post-fluencia (3%)
+mu = 6                      '     ductilidad de desplazamiento
+d_u = mu*d_y                'm    desplazamiento ultimo
+'--- Pushover: incrementar el desplazamiento de 0 a d_u ---
+'Backbone bilineal: V(d) = min( rama elastica , rama plastica )
+pasos = 300
+#for i = 1 : pasos
+  #hide
+  d_i = i/pasos*d_u
+  V_i = min(k*d_i; Vy + alpha*k*(d_i - d_y))
+  $Plot{ min(k*x; Vy + alpha*k*(x - d_y)) @ x = 0 : d_i }
+  #show
+#loop
+"Curva de capacidad (pushover bilineal)
+$Plot{ min(k*x; Vy + alpha*k*(x - d_y)) @ x = 0 : d_u }

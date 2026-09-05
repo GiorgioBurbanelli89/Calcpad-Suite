@@ -1,208 +1,391 @@
-"Calcpad Suite — Manual de Elementos Finitos (MEF)
-'<p style="text-align:center"><b>Versión 1.0.0</b> · Manual en español orientado al Método de los Elementos Finitos</p>
-'<p style="text-align:center">Escrito como una hoja Calcpad: el mismo documento se calcula y se exporta a HTML, PDF o Word.</p>
+"Calcpad Suite — Manual de funciones con ejemplos de Elementos Finitos
+'<p style="text-align:center"><b>Versión 1.0.0</b> · Referencia del lenguaje Calcpad, donde <b>cada función se ilustra con un ejemplo de Elementos Finitos (MEF)</b>.</p>
+'<p style="text-align:center">Cada apartado muestra el <b>código</b> (lo que escribís) y el <b>resultado</b> (lo que calcula Calcpad).</p>
 '<hr/>
-
-'<h2>0. Cómo usar este manual</h2>
-'<p>Calcpad Suite es una calculadora programable: escribís el código a la izquierda y al pulsar <b>F5</b> aparece el reporte a la derecha. Este manual usa tres modos de visualización:</p>
-'<ul>
-'<li><b>#equ</b> — modo normal: muestra la fórmula y su resultado numérico.</li>
-'<li><b>#noc</b> — modo simbólico (novedad de Calcpad Suite): muestra las igualdades simbólicas (por ejemplo E·A/L) sin sustituir constantes ni resolver la aritmética. Ideal para deducir fórmulas.</li>
-'<li><b>#val</b> — solo el valor, sin el nombre de la variable.</li>
-'</ul>
-'<hr/>
-
-"1. Fundamentos rápidos
-'<h3>1.1 Variables y unidades</h3>
-'<p>Una variable se define con <b>=</b>. Escribir la variable sola muestra su valor:</p>
+'<p><b>Cómo leer este manual:</b> el bloque gris es el <i>script</i> de Calcpad; debajo aparece su salida ya calculada. Modos de visualización: <b>#equ</b> fórmula+valor · <b>#noc</b> simbólico · <b>#val</b> solo valor.</p>
+'<p><b>Datos base</b> que se reutilizan en los ejemplos (acero, sección y barra tipo):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;Acero y sección de una barra/viga</code>
+'<code>E = 210000000</code>
+'<code>A = 0.01</code>
+'<code>I = 0.0001</code>
+'<code>L = 3</code>
+'</pre>
 E = 210000000
-'<p>Se pueden usar unidades del SI directamente (kN, m, MPa…). Una expresión sola se muestra como "nombre = valor unidad":</p>
-b = 0.30m
-h = 0.50m
-A = b*h
-'<h3>1.2 Comentarios y texto</h3>
-'Una línea que empieza con comilla simple es texto.
-'Para intercalar el valor de una variable se cierra el texto y se escribe la variable. Ejemplo:
-'área de la sección:' A
-'<h3>1.3 Subíndices</h3>
-'<p>El guion bajo crea subíndices: k_11, σ_max, u_i. No hace falta HTML.</p>
-'<hr/>
-
-"2. Vectores y matrices
-'<h3>2.1 Sintaxis</h3>
-'<p>Dentro de corchetes: el punto y coma <b>;</b> separa columnas y la barra <b>|</b> separa filas.</p>
-'<p>Vector (columna de 3):</p>
-v = [1; 2; 3]
-'<p>Matriz 2×2 (dos filas separadas por barra):</p>
-M = [4; 1 | 2; 3]
-'<h3>2.2 Funciones esenciales para MEF</h3>
-'<p>Estas son las que más se usan al programar elementos finitos:</p>
-'<ul>
-'<li><b>transpose(M)</b> — transpuesta</li>
-'<li><b>inverse(M)</b> — inversa</li>
-'<li><b>lsolve(A; b)</b> — resuelve el sistema lineal A·x = b (este es el corazón del MEF)</li>
-'<li><b>identity(n)</b> — matriz identidad n×n</li>
-'<li><b>matrix(m; n)</b> — matriz de ceros m×n</li>
-'<li><b>submatrix(M; i1; i2; j1; j2)</b> — extrae el bloque de filas i1..i2 y columnas j1..j2</li>
-'<li><b>augment(A; B)</b> — une matrices por columnas; join_rows / join_cols para vectores</li>
-'</ul>
-'<p>Ejemplo: resolver el sistema M·x = b con b = [5; 11]</p>
-b = [5; 11]
-x = lsolve(M; b)
-'<p>Comprobación: M·x debe reproducir b</p>
-M*x
-'<hr/>
-
-"3. La idea del Método de los Elementos Finitos
-'<p>En análisis estructural lineal todo se reduce a un sistema:</p>
-'<p style="text-align:center"><b>K · u = f</b></p>
-'<p>donde <b>K</b> es la matriz de rigidez global, <b>u</b> los desplazamientos nodales (incógnitas) y <b>f</b> las fuerzas nodales. El procedimiento es siempre el mismo:</p>
-'<ol>
-'<li>Formar la matriz de rigidez de cada elemento (local).</li>
-'<li>Rotarla al sistema global si hace falta.</li>
-'<li>Ensamblar todas en la matriz global K.</li>
-'<li>Aplicar las condiciones de contorno (apoyos).</li>
-'<li>Resolver K·u = f con <b>lsolve</b>.</li>
-'<li>Recuperar reacciones y esfuerzos.</li>
-'</ol>
-'<hr/>
-
-"4. Elemento barra axial (1D)
-'<p>Barra de área A, módulo E y longitud L, con dos grados de libertad axiales u_1 y u_2.</p>
-'<h3>4.1 Funciones de forma</h3>
-#noc
-'<p>Con la coordenada local x de 0 a L:</p>
-N_1 = 1 - x/L
-N_2 = x/L
-'<p>La matriz de deformación B es la derivada de las funciones de forma:</p>
-B = [-1/L; 1/L]
-'<h3>4.2 Rigidez axial (simbólica)</h3>
-'<p>k = ∫ Bᵀ·E·A·B dx sobre la longitud da el coeficiente axial:</p>
-k_a = E*A/L
-'<p>Matriz de rigidez de la barra (2×2):</p>
-K_barra = [k_a; -k_a | -k_a; k_a]
-#equ
-'<h3>4.3 Verificación numérica</h3>
 A = 0.01
-E = 210000000
-L = 2
-k_a = E*A/L
-K_barra = [k_a; -k_a | -k_a; k_a]
+I = 0.0001
+L = 3
 '<hr/>
 
-"5. Elemento de cercha (barra 2D con rotación)
-'<p>La misma barra axial, pero orientada un ángulo θ en el plano. Cada nodo tiene dos GDL (u, v), por lo que la matriz es 4×4. Con c = cos θ y s = sen θ:</p>
-#noc
+"1. Operadores
+'<h3>1.1 Aritméticos ( + − * / ^ ) — rigideces axial y a flexión</h3>
+'<p>Los operadores básicos arman los coeficientes de rigidez. El acento circunflejo ^ es la potencia:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;rigidez axial y flexural de la barra</code>
+'<code>k_axial = E*A/L</code>
+'<code>k_flexion = 12*E*I/L^3</code>
+'</pre>
+k_axial = E*A/L
+k_flexion = 12*E*I/L^3
+'<h3>1.2 Comparación ( ≡ ≠ &lt; &gt; ≤ ≥ ) — chequear condiciones de contorno</h3>
+'<p>Devuelven 1 (verdadero) o 0 (falso). Útiles para verificar apoyos o simetría. El operador ≡ se escribe con tres guiones y compara igualdad:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;¿la viga es lo bastante esbelta? (L/h &gt; 10 -&gt; teoría de Euler)</code>
+'<code>h = 0.30</code>
+'<code>esbelta = L/h &gt; 10</code>
+'</pre>
+h = 0.30
+esbelta = L/h > 10
+'<h3>1.3 Lógicos ( ∧ ∨ ) — combinar restricciones de un apoyo</h3>
+'<p>∧ es "y" (and), ∨ es "o" (or). Un apoyo fijo restringe traslación en x Y en y:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>restr_x = 1</code>
+'<code>restr_y = 1</code>
+'<code style="color:#008000">&#39;¿es un apoyo fijo (empotrado en traslación)?</code>
+'<code>apoyo_fijo = restr_x ∧ restr_y</code>
+'</pre>
+restr_x = 1
+restr_y = 1
+apoyo_fijo = restr_x ∧ restr_y
+'<hr/>
+
+"2. Funciones matemáticas básicas
+'<h3>2.1 sqr / sqrt — longitud de una barra inclinada</h3>
+'<p>La longitud entre dos nodos es la raíz de la suma de cuadrados. sqr(x) y sqrt(x) calculan la raíz cuadrada:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;nodo i(0,0)  nodo j(4,3)</code>
+'<code>Δx = 4</code>
+'<code>Δy = 3</code>
+'<code>L_barra = sqr(Δx^2 + Δy^2)</code>
+'</pre>
+Δx = 4
+Δy = 3
+L_barra = sqr(Δx^2 + Δy^2)
+'<h3>2.2 abs / sign — magnitud y sentido de una reacción</h3>
+'<p>abs(x) es el valor absoluto; sign(x) devuelve +1, 0 o −1 según el signo:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>R = -45.7</code>
+'<code>magnitud = abs(R)</code>
+'<code>sentido = sign(R)</code>
+'</pre>
+R = -45.7
+magnitud = abs(R)
+sentido = sign(R)
+'<h3>2.3 round / floor / ceiling / trunc — discretizar una malla</h3>
+'<p>Para decidir cuántos elementos entran en una longitud dada:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;tamaño de malla deseado 0.7 m sobre un vano de 3 m</code>
+'<code>n_elem = ceiling(L/0.7)</code>
+'<code>n_redondeo = round(L/0.7)</code>
+'</pre>
+n_elem = ceiling(L/0.7)
+n_redondeo = round(L/0.7)
+'<h3>2.4 mod — identificar el tipo de GDL en un pórtico</h3>
+'<p>En un pórtico hay 3 GDL por nodo (u, v, θ). mod(i; 3) dice qué componente es el GDL número i:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;GDL 5 de la numeración global</code>
+'<code>tipo = mod(5; 3)</code>
+'</pre>
+tipo = mod(5; 3)
+'<h3>2.5 min / max — momento de diseño</h3>
+'<p>Seleccionan el menor/mayor de una lista de valores (por ejemplo, momentos en varias combinaciones):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>M_diseno = max(38.2; 45.7; 41.0)</code>
+'<code>M_min = min(38.2; 45.7; 41.0)</code>
+'</pre>
+M_diseno = max(38.2; 45.7; 41.0)
+M_min = min(38.2; 45.7; 41.0)
+'<hr/>
+
+"3. Trigonometría — rotación de elementos
+'<h3>3.1 cos / sin — cosenos directores de una cercha</h3>
+'<p>Una barra a un ángulo θ usa c = cos θ y s = sin θ para rotar su rigidez. #deg fija grados:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>#deg</code>
+'<code>θ = 30</code>
+'<code>c = cos(θ)</code>
+'<code>s = sin(θ)</code>
+'</pre>
 #deg
-c = cos(θ)
-s = sin(θ)
-k_a = E*A/L
-'<p>Matriz de rigidez global de la cercha (GDL: u_1, v_1, u_2, v_2):</p>
-K_cercha = k_a*[c^2; c*s; -c^2; -c*s | c*s; s^2; -c*s; -s^2 | -c^2; -c*s; c^2; c*s | -c*s; -s^2; c*s; s^2]
-#equ
-'<h3>5.1 Verificación numérica (barra a 30°)</h3>
-#deg
-A = 0.01
-E = 210000000
-L = 2
 θ = 30
 c = cos(θ)
 s = sin(θ)
-k_a = E*A/L
-K_cercha = k_a*[c^2; c*s; -c^2; -c*s | c*s; s^2; -c*s; -s^2 | -c^2; -c*s; c^2; c*s | -c*s; -s^2; c*s; s^2]
+'<h3>3.2 atan2 — ángulo de una barra a partir de sus nodos</h3>
+'<p>atan2(Δy; Δx) da el ángulo de la barra de forma robusta en los cuatro cuadrantes:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>θ_barra = atan2(3; 4)</code>
+'</pre>
+θ_barra = atan2(3; 4)
 '<hr/>
 
-"6. Elemento viga (Euler-Bernoulli)
-'<p>Viga de 2 nodos con flexión pura: cada nodo tiene desplazamiento transversal v y giro θ. GDL: v_1, θ_1, v_2, θ_2.</p>
-'<h3>6.1 Funciones de forma de Hermite</h3>
-#noc
-#rad
-'<p>Con ξ = x/L (de 0 a 1):</p>
-H_1 = 1 - 3*ξ^2 + 2*ξ^3
-H_2 = L*(ξ - 2*ξ^2 + ξ^3)
-H_3 = 3*ξ^2 - 2*ξ^3
-H_4 = L*(-ξ^2 + ξ^3)
-'<h3>6.2 Coeficientes de rigidez</h3>
-k_11 = 12*E*I/L^3
-k_12 = 6*E*I/L^2
-k_22 = 4*E*I/L
-k_24 = 2*E*I/L
-'<p>Matriz de rigidez de la viga (4×4):</p>
-K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
-#equ
-'<h3>6.3 Verificación numérica</h3>
-E = 210000000
-I = 0.0001
-L = 3
-k_11 = 12*E*I/L^3
-k_12 = 6*E*I/L^2
-k_22 = 4*E*I/L
-k_24 = 2*E*I/L
-K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
+"4. Funciones de agregación — combinaciones y chequeos
+'<h3>4.1 sum / average — fuerza y desplazamiento medio</h3>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;reacciones verticales de 3 apoyos</code>
+'<code>R_total = sum(45.7; 62.3; 41.0)</code>
+'<code>R_media = average(45.7; 62.3; 41.0)</code>
+'</pre>
+R_total = sum(45.7; 62.3; 41.0)
+R_media = average(45.7; 62.3; 41.0)
+'<h3>4.2 srss / sumsq — combinación modal (CQC/SRSS)</h3>
+'<p>srss = raíz de la suma de cuadrados, la regla clásica para combinar respuestas modales en dinámica:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;desplazamientos de 3 modos</code>
+'<code>u_SRSS = srss(12.4; 5.1; 2.3)</code>
+'</pre>
+u_SRSS = srss(12.4; 5.1; 2.3)
 '<hr/>
 
-"7. Elemento de pórtico plano (frame 2D)
-'<p>Combina la barra axial y la viga: 3 GDL por nodo (u, v, θ), matriz 6×6. GDL: u_1, v_1, θ_1, u_2, v_2, θ_2.</p>
-#noc
-a = E*A/L
-b = 12*E*I/L^3
-c = 6*E*I/L^2
-d = 4*E*I/L
-e = 2*E*I/L
-'<p>Matriz de rigidez del pórtico en ejes locales (6×6):</p>
-K_frame = [a; 0; 0; -a; 0; 0 | 0; b; c; 0; -b; c | 0; c; d; 0; -c; e | -a; 0; 0; a; 0; 0 | 0; -b; -c; 0; b; -c | 0; c; e; 0; -c; d]
-#equ
+"5. Lógica y condicionales — apoyos y penalización
+'<h3>5.1 if — método de penalización para imponer un apoyo</h3>
+'<p>if(condición; valor_si; valor_no). Para fijar un GDL se le suma una rigidez enorme si está restringido:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>restringido = 1</code>
+'<code>k_penal = if(restringido; 1000000000000; 0)</code>
+'</pre>
+restringido = 1
+k_penal = if(restringido; 1000000000000; 0)
+'<h3>5.2 switch — tipo de apoyo según un código</h3>
+'<p>switch(cond1; val1; cond2; val2; …; default) elige según varias condiciones:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;0=libre 1=rodillo 2=fijo 3=empotrado -&gt; nº de GDL restringidos</code>
+'<code>cod = 2</code>
+'<code>gdl_restr = switch(cod ≡ 1; 1; cod ≡ 2; 2; cod ≡ 3; 3; 0)</code>
+'</pre>
+cod = 2
+gdl_restr = switch(cod ≡ 1; 1; cod ≡ 2; 2; cod ≡ 3; 3; 0)
 '<hr/>
 
-"8. Ejemplo completo 1 — Dos barras axiales en serie
-'<p>Tres nodos en línea. Barra 1 une nodos 1-2, barra 2 une nodos 2-3, ambas con rigidez k = E·A/L. El nodo 1 está empotrado (u_1 = 0) y en el nodo 3 actúa una fuerza P.</p>
-E = 210000000
-A = 0.01
-L = 2
-P = 100
+"6. Vectores — cargas, desplazamientos y mapeo de GDL
+'<h3>6.1 vector / fill — vector de fuerzas nodales</h3>
+'<p>vector(n) crea un vector de n ceros; fill(v; x) lo rellena con un valor:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>f = vector(6)</code>
+'<code style="color:#008000">&#39;carga -10 en el GDL vertical del nodo 2 (posición 5)</code>
+'<code>f_5 = -10</code>
+'</pre>
+f = vector(6)
+f_5 = -10
+f
+'<h3>6.2 range — coordenadas de los nodos de una malla</h3>
+'<p>range(x1; xn; paso) genera posiciones igualmente espaciadas a lo largo de la barra:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>x_nodos = range(0; L; L/3)</code>
+'</pre>
+x_nodos = range(0; L; L/3)
+'<h3>6.3 dot — trabajo de las fuerzas externas</h3>
+'<p>El trabajo es el producto escalar fuerza·desplazamiento. dot(a; b):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>fuerzas = [0; -10; 0; -10]</code>
+'<code>despl = [0; -0.004; 0; -0.006]</code>
+'<code>W = dot(fuerzas; despl)</code>
+'</pre>
+fuerzas = [0; -10; 0; -10]
+despl = [0; -0.004; 0; -0.006]
+W = dot(fuerzas; despl)
+'<h3>6.4 norm / unit — magnitud y dirección del desplazamiento de un nodo</h3>
+'<p>norm(v) es la longitud euclídea; unit(v) el vector unitario en esa dirección:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>d = [0.003; -0.004]</code>
+'<code>d_mag = norm(d)</code>
+'<code>d_dir = unit(d)</code>
+'</pre>
+d = [0.003; -0.004]
+d_mag = norm(d)
+d_dir = unit(d)
+'<h3>6.5 find / len — localizar los GDL restringidos</h3>
+'<p>len(v) da el número de componentes; find(v; x; i) busca la posición del valor x desde el índice i:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;1=restringido 0=libre, sobre 6 GDL</code>
+'<code>restr = [1; 1; 0; 0; 0; 0]</code>
+'<code>n_gdl = len(restr)</code>
+'<code>primer_libre = find(restr; 0; 1)</code>
+'</pre>
+restr = [1; 1; 0; 0; 0; 0]
+n_gdl = len(restr)
+primer_libre = find(restr; 0; 1)
+'<hr/>
+
+"7. Matrices — creación y ensamble de la rigidez global
+'<h3>7.1 Literal [ ; | ] — matriz de rigidez de la barra axial</h3>
+'<p>El punto y coma separa columnas; la barra vertical separa filas:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>k = E*A/L</code>
+'<code>K_barra = [k; -k | -k; k]</code>
+'</pre>
 k = E*A/L
-'<p>Rigidez global 3×3 (ensamble de las dos barras; la barra del medio suma 2k en el nodo compartido):</p>
-K_g = [k; -k; 0 | -k; 2*k; -k | 0; -k; k]
-'<p>Aplicamos la condición de contorno u_1 = 0 eliminando fila y columna 1 (quedan los GDL 2 y 3):</p>
-K_red = submatrix(K_g; 2; 3; 2; 3)
-'<p>Fuerzas en los GDL libres (nodo 2 sin carga, nodo 3 con P):</p>
-f_red = [0; P]
-'<p>Resolvemos K_red · u = f_red:</p>
-u_red = lsolve(K_red; f_red)
-'<p>Solución esperada (resortes en serie): u_2 = P/k y u_3 = 2·P/k.</p>
-u2_teorico = P/k
-u3_teorico = 2*P/k
+K_barra = [k; -k | -k; k]
+'<h3>7.2 matrix / identity / diagonal — global, BC y masa concentrada</h3>
+'<p>matrix(m; n) → ceros; identity(n) → identidad; diagonal(n; d) → diagonal constante (matriz de masa concentrada):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>K_glob = matrix(4; 4)</code>
+'<code>Id = identity(4)</code>
+'<code>M_masa = diagonal(4; 2.5)</code>
+'</pre>
+K_glob = matrix(4; 4)
+Id = identity(4)
+M_masa = diagonal(4; 2.5)
+'<h3>7.3 add — ENSAMBLAR la rigidez de un elemento en la global</h3>
+'<p>add(A; B; i; j) suma la matriz A (el elemento) dentro de B (la global) en la fila i, columna j. Así se ensambla cada elemento en su posición. Importante: el primer argumento es el elemento y el segundo la global:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;2 barras en serie sobre 3 GDL; cada barra es 2x2</code>
+'<code>k = E*A/L</code>
+'<code>Ke = [k; -k | -k; k]</code>
+'<code>Kg = matrix(3; 3)</code>
+'<code style="color:#008000">&#39;barra 1 -&gt; GDL 1-2 ; barra 2 -&gt; GDL 2-3</code>
+'<code>Kg = add(Ke; Kg; 1; 1)</code>
+'<code>Kg = add(Ke; Kg; 2; 2)</code>
+'</pre>
+k = E*A/L
+Ke = [k; -k | -k; k]
+Kg = matrix(3; 3)
+Kg = add(Ke; Kg; 1; 1)
+Kg = add(Ke; Kg; 2; 2)
+Kg
+'<h3>7.4 submatrix — aplicar condiciones de contorno</h3>
+'<p>submatrix(M; i1; i2; j1; j2) extrae el bloque libre eliminando los GDL restringidos. Aquí se fija el GDL 1:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>K_red = submatrix(Kg; 2; 3; 2; 3)</code>
+'</pre>
+K_red = submatrix(Kg; 2; 3; 2; 3)
+'<h3>7.5 n_rows / n_cols / transp — tamaño y transpuesta (rotación)</h3>
+'<p>La rotación de la rigidez usa la transpuesta: K_global = Tᵀ·k·T. transp(M) transpone:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>filas = n_rows(Kg)</code>
+'<code>cols = n_cols(Kg)</code>
+'<code>KgT = transp(Kg)</code>
+'</pre>
+filas = n_rows(Kg)
+cols = n_cols(Kg)
+KgT = transp(Kg)
 '<hr/>
 
-"9. Ejemplo completo 2 — Viga en voladizo con carga puntual
-'<p>Una viga empotrada en el nodo 1 y libre en el nodo 2, con una carga P hacia abajo en el extremo libre. Usamos un solo elemento viga.</p>
-E = 210000000
-I = 0.0001
-L = 3
-P = 10
-'<p>Coeficientes y matriz completa 4×4 (GDL: v_1, θ_1, v_2, θ_2):</p>
-k_11 = 12*E*I/L^3
-k_12 = 6*E*I/L^2
-k_22 = 4*E*I/L
-k_24 = 2*E*I/L
-K_viga = [k_11; k_12; -k_11; k_12 | k_12; k_22; -k_12; k_24 | -k_11; -k_12; k_11; -k_12 | k_12; k_24; -k_12; k_22]
-'<p>Empotramiento: v_1 = 0 y θ_1 = 0. Quedan los GDL 3 y 4 (v_2, θ_2):</p>
-K_red = submatrix(K_viga; 3; 4; 3; 4)
-'<p>Fuerza: carga -P en v_2, momento nulo en θ_2:</p>
-f_red = [-P; 0]
-'<p>Desplazamiento y giro del extremo:</p>
-u_red = lsolve(K_red; f_red)
-'<p>Comparación con la solución analítica de resistencia de materiales:</p>
-v2_teorico = -P*L^3/(3*E*I)
-θ2_teorico = -P*L^2/(2*E*I)
-'<p>Los valores de u_red deben coincidir con v2_teorico y θ2_teorico.</p>
+"8. Álgebra matricial — resolver, condicionar y analizar
+'<h3>8.1 lsolve — resolver K·u = f (el núcleo del MEF)</h3>
+'<p>lsolve(A; b) resuelve el sistema lineal. Es el paso central del análisis estructural:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;dos barras en serie, nodo 1 fijo, carga P en nodo 3</code>
+'<code>f_red = [0; 100]</code>
+'<code>u = lsolve(K_red; f_red)</code>
+'</pre>
+f_red = [0; 100]
+u = lsolve(K_red; f_red)
+'<p>Comprobación K_red·u debe reproducir f_red:</p>
+K_red*u
+'<h3>8.2 inverse — flexibilidad (inversa de la rigidez)</h3>
+'<p>inverse(M) da la matriz de flexibilidad; u = inverse(K)·f es otra vía (menos eficiente que lsolve):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>Flex = inverse(K_red)</code>
+'<code>u2 = Flex*f_red</code>
+'</pre>
+Flex = inverse(K_red)
+u2 = Flex*f_red
+'<h3>8.3 det / rank / trace — diagnóstico de la rigidez</h3>
+'<p>det(M)=0 indica mecanismo (matriz singular); rank el nº de GDL independientes; trace la suma de la diagonal:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>d = det(K_red)</code>
+'<code>r = rank(K_red)</code>
+'<code>tr = trace(K_red)</code>
+'</pre>
+d = det(K_red)
+r = rank(K_red)
+tr = trace(K_red)
+'<h3>8.4 Producto matricial ( * ) — rotación Tᵀ·k·T</h3>
+'<p>El operador * multiplica matrices. La rigidez global de un elemento rotado es Tᵀ·k·T (la transpuesta de la matriz de rotación por la rigidez local por la rotación):</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>#deg</code>
+'<code>α = 30</code>
+'<code>T = [cos(α); sin(α) | -sin(α); cos(α)]</code>
+'<code>kl = [E*A/L; 0 | 0; 0]</code>
+'<code>kg = transp(T)*kl*T</code>
+'</pre>
+#deg
+α = 30
+T = [cos(α); sin(α) | -sin(α); cos(α)]
+kl = [E*A/L; 0 | 0; 0]
+kg = transp(T)*kl*T
+'<h3>8.5 eigenvals — frecuencias propias (análisis modal)</h3>
+'<p>El problema modal K·φ = ω²·M·φ se resuelve con valores propios. eigenvals(M; ne) exige una matriz de tipo <b>simétrico</b> (se crea con symmetric(n) y se llenan sus términos). Con masa unitaria, los valores propios de la rigidez son ω²:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;rigidez simétrica de un sistema de 2 GDL</code>
+'<code>Ks = symmetric(2)</code>
+'<code>Ks_11 = 2000</code>
+'<code>Ks_12 = -1000</code>
+'<code>Ks_22 = 1000</code>
+'<code>λ = eigenvals(Ks; 2)</code>
+'</pre>
+Ks = symmetric(2)
+Ks_11 = 2000
+Ks_12 = -1000
+Ks_22 = 1000
+λ = eigenvals(Ks; 2)
 '<hr/>
 
-"10. Referencia rápida
-'<p><b>Directivas de visualización:</b> #equ (fórmula+valor) · #noc (simbólico) · #val (solo valor) · #hide / #show.</p>
-'<p><b>Ángulos:</b> #deg (grados) · #rad (radianes).</p>
-'<p><b>Cálculo:</b> $Slope{f(x) @ x = a} derivada · $Area{f(x) @ x = a : b} integral · $Root, $Find, $Sum, $Product.</p>
-'<p><b>Matrices:</b> transpose · inverse · lsolve(A; b) · identity(n) · matrix(m; n) · submatrix · augment · join_rows · join_cols · determinant.</p>
-'<p><b>Exportar:</b> el reporte se guarda en HTML, PDF (impresión del WebView) o Word (.docx) desde la barra de herramientas.</p>
+"9. Cálculo y métodos numéricos — de las funciones de forma a la rigidez
+'<h3>9.1 $Slope — derivada: matriz B de una barra</h3>
+'<p>$Slope{f(x) @ x = a} es la derivada en a. La deformación B es la derivada de la función de forma:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>N_2(x) = x/L</code>
+'<code>B_2 = $Slope{N_2(x) @ x = 0}</code>
+'</pre>
+N_2(x) = x/L
+B_2 = $Slope{N_2(x) @ x = 0}
+'<h3>9.2 $Integral / $Area — rigidez axial por integración</h3>
+'<p>La rigidez es k = ∫ EA·B² dx. Con B = 1/L constante, integrando de 0 a L:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>k_int = $Integral{E*A*(1/L)^2 @ x = 0 : L}</code>
+'</pre>
+k_int = $Integral{E*A*(1/L)^2 @ x = 0 : L}
+'<h3>9.3 $Sum — ensamble simbólico / energía de deformación</h3>
+'<p>$Sum{f(k) @ k = a : b} suma una serie. Ejemplo: energía U = ½·Σ k_i·u_i²:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>u_i = [0.004; 0.006; 0.008]</code>
+'<code>k_i = [70000; 70000; 70000]</code>
+'<code>U = 0.5*$Sum{k_i.k*u_i.k^2 @ k = 1 : 3}</code>
+'</pre>
+u_i = [0.004; 0.006; 0.008]
+k_i = [70000; 70000; 70000]
+U = 0.5*$Sum{k_i.k*u_i.k^2 @ k = 1 : 3}
+'<h3>9.4 $Root — carga crítica de pandeo (Euler)</h3>
+'<p>$Root{f(x) = const @ x = a : b} halla la raíz. La carga crítica resuelve π²EI/L² para el modo buscado:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;P_cr de una columna biarticulada: π²·E·I/L²</code>
+'<code>P_cr = π^2*E*I/L^2</code>
+'</pre>
+P_cr = π^2*E*I/L^2
 '<hr/>
-'<p style="text-align:center"><i>Calcpad Suite es un fork de Calcpad (PROEKTSOFT EOOD, MIT). Manual elaborado para Hekatan Struct.</i></p>
+
+"10. Unidades de medida — rigidez con dimensiones reales
+'<p>Calcpad maneja unidades del SI directamente. La rigidez axial sale con sus unidades correctas (kN/m) si los datos las llevan:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>E_u = 210GPa</code>
+'<code>A_u = 100cm^2</code>
+'<code>L_u = 3m</code>
+'<code>k_u = E_u*A_u/L_u</code>
+'</pre>
+E_u = 210GPa
+A_u = 100cm^2
+L_u = 3m
+k_u = E_u*A_u/L_u
+'<hr/>
+
+"11. Programación — automatizar el ensamble
+'<h3>11.1 Funciones personalizadas — rigidez de barra parametrizada</h3>
+'<p>f(x; y; …) = expresión define una función reutilizable. Aquí, la rigidez axial en función de E, A, L:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code>kbar(E; A; L) = E*A/L</code>
+'<code>k1 = kbar(210000000; 0.01; 3)</code>
+'</pre>
+kbar(E; A; L) = E*A/L
+k1 = kbar(210000000; 0.01; 3)
+'<h3>11.2 $Repeat — ensamblar una cadena de N barras</h3>
+'<p>$Repeat{f(k) @ k = a : b} repite una operación. Útil para mallas regulares:</p>
+'<pre style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:5px;padding:6px 11px;font-family:Consolas,monospace;font-size:10.5pt;line-height:1.4">
+'<code style="color:#008000">&#39;rigidez total de 4 resortes iguales en paralelo</code>
+'<code>kp = 50000</code>
+'<code>K_par = $Sum{kp @ k = 1 : 4}</code>
+'</pre>
+kp = 50000
+K_par = $Sum{kp @ k = 1 : 4}
+'<hr/>
+'<p style="text-align:center"><i>Calcpad Suite — fork de Calcpad (PROEKTSOFT EOOD, MIT). Manual de funciones con ejemplos MEF para Hekatan Struct.</i></p>

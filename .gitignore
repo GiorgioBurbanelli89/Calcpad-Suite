@@ -7,6 +7,11 @@
 Installer/
 stderr.txt
 
+# DLLs nativas BLAS/LAPACK (pesadas) — el instalador las empaqueta, NO van a git
+Calcpad.Core/Native/libopenblas.dll
+Calcpad.Core/Native/liblapack.dll
+Calcpad.Core/Native/mkl/
+
 # User-specific files
 *.rsuser
 *.suo

@@ -37,6 +37,9 @@ namespace Calcpad.Core
         private readonly MatrixCalculator _matrixCalc;
         private readonly Solver _solver;
         private readonly Compiler _compiler;
+        // Diagnóstico: CALCPAD_NOJIT=1 fuerza el intérprete (sin el delegado compilado en loops).
+        // Se evalúa UNA vez (sin coste en el hot-path de Calculate).
+        internal static readonly bool JitEnabled = Environment.GetEnvironmentVariable("CALCPAD_NOJIT") is null;
         private readonly Output _output;
         private readonly List<Equation> _equationCache = [];
         private IValue _result;
@@ -673,7 +676,7 @@ namespace Calcpad.Core
                 bool isAssignment = _rpn[0].Type == TokenTypes.Variable && IsAssignment(_rpn[^1].Content);
                 _calc.ReturnAngleUnits = GetSettingsVariable("ReturnAngleUnits", 0) != 0d;
                 Func<IValue> f = null;
-                if (!isVisible && cacheId >= 0 && cacheId < _equationCache.Count)
+                if (JitEnabled && !isVisible && cacheId >= 0 && cacheId < _equationCache.Count)
                     f = _equationCache[cacheId].Function;
 
                 if (f is null)

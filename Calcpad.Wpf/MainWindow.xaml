@@ -218,9 +218,17 @@
                 <MenuItem x:Name="MenuSave" 
                           Command="ApplicationCommands.Save" 
                           Header="{x:Static wpf:MainWindowResources.Save}"/>
-                <MenuItem Command="ApplicationCommands.SaveAs" 
+                <MenuItem Command="ApplicationCommands.SaveAs"
                           Header="{x:Static wpf:MainWindowResources.SaveAs}"/>
-                <MenuItem Click="MenuCli_Click" 
+                <Separator/>
+                <MenuItem x:Name="MenuMcdxDirect" Click="ExportMcdxDirect_Click"
+                          Header="Calcpad → Mathcad (directo)"/>
+                <MenuItem x:Name="MenuExportMcdx" Click="ExportMcdx_Click"
+                          Header="Guardar como Mathcad (.mcdx)…"/>
+                <MenuItem x:Name="MenuOpenMcdx" Click="OpenMcdx_Click"
+                          Header="Abrir Mathcad (.mcdx)…"/>
+                <Separator/>
+                <MenuItem Click="MenuCli_Click"
                           Header="{x:Static wpf:MainWindowResources.CommandLineInterpreter}"/>
                 <MenuItem Command="ApplicationCommands.Close" 
                           Header="{x:Static wpf:MainWindowResources.Exit}"/>
@@ -1927,7 +1935,12 @@
                      FontSize="14"
                      Style="{StaticResource Toggle}"
                      ToolTip="{x:Static wpf:MainWindowResources.Grades}"/>
-        <TextBlock Grid.Row="0" TextWrapping="Wrap" FontSize="11.5" Margin="0,6,403,0" Height="16" 
+        <Button Grid.Row="0" x:Name="McdxButton" Click="ExportMcdxDirect_Click"
+                Content="mcdx" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="60,5,0,0" Height="26" Width="60" FontSize="12.5" FontWeight="Bold"
+                Foreground="#0066b8" BorderBrush="#0066b8"
+                ToolTip="Calcpad → Mathcad Prime (.mcdx): exporta y abre directo lo que escribís en Calcpad"/>
+        <TextBlock Grid.Row="0" TextWrapping="Wrap" FontSize="11.5" Margin="0,6,403,0" Height="16"
                    VerticalAlignment="Top"  HorizontalAlignment="Right"
                    TextAlignment="Center" Width="105" Foreground="#DA000000"
                    Text="{x:Static wpf:MainWindowResources.NonMetricUnits}" />

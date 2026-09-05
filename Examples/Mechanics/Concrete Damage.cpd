@@ -1,0 +1,58 @@
+"Concrete Damage - Scalar Damaged Elasticity (CDP-type)
+'<hr/>
+'Uniaxial <b>damaged-elasticity</b> model for concrete (scalar damage, Concrete Damaged Plasticity style):
+'<p style="text-align:center"><b>σ(ε) = (1 − d(ε))·E·ε</b>,&ensp; with scalar damage <b>d ∈ [0, 1]</b> growing during softening.</p>
+'Sign convention: tension is <b>ε > 0</b> (positive), compression is <b>ε < 0</b> (negative).
+'<h3>Material properties</h3>
+'Elastic modulus -'E = 30000
+'Compressive strength (MPa) -'f_c = 30
+'Compressive peak strain -'ε_c0 = 0.002
+'Compressive ultimate strain -'ε_cu = 0.0035
+'Tensile strength (MPa) -'f_t = 3
+'Tensile cracking strain -'ε_t0 = f_t/E
+'Tensile softening characteristic strain -'ε_tf = 0.0005
+'Compressive softening slope (residual 0.2·f_c at ε_cu) -'Z = (1 - 0.2)/(ε_cu - ε_c0)
+'Numerical guard around ε = 0 -'ε_tol = 0.000001
+'<h3>Constitutive law σ(ε)  (stress in MPa)</h3>
+'<b>Tension</b> (ε ≥ 0):&ensp; σ = E·ε if ε ≤ ε_t0 (elastic), else σ = f_t·exp(−(ε−ε_t0)/ε_tf) (exponential softening)
+'<b>Compression</b> (ε &lt; 0, x = −ε): σ = −f_c·(2·(x/ε_c0) − (x/ε_c0)²) if x ≤ ε_c0 (Kent-Park/Hognestad parabola),
+'else σ = −f_c·max(0.2, 1 − Z·(x − ε_c0)) (linear softening down to residual 0.2·f_c)
+#hide
+'Tensile branch
+σ_t(ε) = if(ε ≤ ε_t0; E*ε; f_t*exp(-(ε - ε_t0)/ε_tf))
+'Compressive branch, argument x = |ε|
+σ_c(x) = if(x ≤ ε_c0; -f_c*(2*(x/ε_c0) - (x/ε_c0)^2); -f_c*max(0.2; 1 - Z*(x - ε_c0)))
+'Full stress-strain law
+σ(ε) = if(ε ≥ 0; σ_t(ε); σ_c(-ε))
+'Scalar damage: d = 1 − σ/(E·ε), clamped to [0, 1], with d = 0 at ε = 0
+d(ε) = if(abs(ε) < ε_tol; 0; min(1; max(0; 1 - σ(ε)/(E*ε))))
+#show
+'<h3>Scalar damage variable</h3>
+'<p style="text-align:center"><b>d(ε) = clamp( 1 − σ(ε)/(E·ε), 0, 1 )</b>,&ensp; d = 0 at ε = 0.</p>
+'<h3>Validation table (reference strains)</h3>
+'Reference strains swept with a loop to evaluate the model:
+ε_ref = [-0.0035; -0.003; -0.002; -0.001; 0.0001; 0.0003; 0.001]
+#hide
+N = len(ε_ref)
+σ_ref = vector(N)
+d_ref = vector(N)
+#for k = 1 : N
+	σ_ref.k = σ(ε_ref.k)
+	d_ref.k = d(ε_ref.k)
+#loop
+#show
+'Strain vector -'ε_ref
+'Stress vector σ (MPa) -'σ_ref
+'Damage vector d -'d_ref
+'Key points: peak compression at ε = −0.002 gives σ = −30 MPa, d = 0.50; peak tension at ε = +0.0001 gives σ = 3 MPa, d = 0.
+#hide
+PlotWidth = 400
+PlotHeight = 260
+PlotSVG = 1
+#show
+'<h3>(a) Constitutive curve σ vs ε</h3>
+'Stress-strain response with tensile and compressive softening (σ in MPa):
+$Plot{σ(ε) @ ε = -0.0035 : 0.0006}
+'<h3>(b) Damage evolution d vs ε</h3>
+'Scalar damage d growing from 0 towards 1 as concrete softens:
+$Plot{d(ε) @ ε = -0.0035 : 0.0006}

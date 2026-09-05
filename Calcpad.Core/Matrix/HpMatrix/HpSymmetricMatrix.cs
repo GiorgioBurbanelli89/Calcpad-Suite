@@ -398,6 +398,16 @@ namespace Calcpad.Core
 
         internal HpVector ClSolve(HpVector v)
         {
+            //Intenta Cholesky banda nativo (Intel MKL / OpenBLAS, LAPACKE_dpbsv).
+            //Si no hay LAPACK, n es chico, o la matriz no es definida positiva -> managed.
+            if (TryBandedSolveNative(v.Raw, out var xn))
+            {
+                var un = Unit.Divide(v.Units, _units, out var dn, true);
+                if (dn != 1d)
+                    Vectorized.Scale(xn, dn);
+
+                return new(xn, un);
+            }
             var L = GetCholesky(out int[] start) ??
                 throw Exceptions.MatrixNotPositiveDefinite();
 
@@ -408,6 +418,54 @@ namespace Calcpad.Core
                 Vectorized.Scale(x, d);
 
             return new(x, units);
+        }
+
+        //Resuelve A*x = b por Cholesky banda nativo (LAPACKE_dpbsv, simetrica SPD).
+        //Empaca la banda directamente del almacenamiento por filas (triangulo superior)
+        //-> memoria (kd+1)*n, NO n*n. Devuelve false si: no hay LAPACK nativo, n es chico,
+        //la banda es casi densa (no compensa), o info != 0 (no SPD) -> el llamador cae al
+        //Cholesky administrado, preservando el comportamiento exacto.
+        private unsafe bool TryBandedSolveNative(double[] b, out double[] x)
+        {
+            x = null;
+            var n = _rowCount;
+            if (!LapackInterop.Available || n < LapackInterop.LapackThreshold)
+                return false;
+
+            //Semibanda real: el mayor k con A[i][i+k] != 0 (triangulo superior por fila).
+            int kd = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                var raw = _hpRows[i].Raw;
+                for (int k = _hpRows[i].Size - 1; k > kd; --k)
+                    if (raw[k] != 0d) { kd = k; break; }
+            }
+            int ldab = kd + 1;
+            if ((long)ldab * n > 8L * 1024 * 1024)   //banda > 64 MB de doubles -> mejor skyline
+                return false;
+
+            var AB = new double[ldab * n];           //col-major, uplo = 'U'
+            for (int j = 0; j < n; ++j)
+            {
+                int iMin = Math.Max(0, j - kd);
+                int baseIdx = j * ldab + kd - j;     //AB[j*ldab + (kd + i - j)]
+                for (int i = iMin; i <= j; ++i)
+                {
+                    var row = _hpRows[i];
+                    int k = j - i;                   //A[i][j] = Raw[j-i]
+                    AB[baseIdx + i] = k < row.Size ? row.Raw[k] : 0d;
+                }
+            }
+            var xx = new double[n];
+            Array.Copy(b, xx, n);
+            int info;
+            fixed (double* pAB = AB, pX = xx)
+                info = NativeBlas.Dpbsv(NativeBlas.LapackColMajor, (sbyte)'U', n, kd, 1, pAB, ldab, pX, n);
+
+            if (info != 0)
+                return false;                        //no SPD / error -> fallback managed
+            x = xx;
+            return true;
         }
 
         internal HpVector SlSolve(HpVector v, double tol)

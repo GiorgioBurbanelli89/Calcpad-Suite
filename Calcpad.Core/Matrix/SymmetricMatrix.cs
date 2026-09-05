@@ -6,12 +6,24 @@ namespace Calcpad.Core
 {
     internal class SymmetricMatrix : Matrix
     {
+        //Cached factorizations. Reused across repeated solves (clsolve/lsolve) while the matrix
+        //content is unchanged -> a constant-stiffness Newton/viscoplastic loop factors K only once
+        //instead of on every iteration. Invalidated on any element write or resize. Same script, no syntax change.
+        private UpperTriangularMatrix _cholesky;
+        private UpperTriangularMatrix _ldlt;
+
         internal SymmetricMatrix(int length) : base(length)
         {
             _type = MatrixType.Symmetric;
             _rows = new LargeVector[length];
             for (int i = length - 1; i >= 0; --i)
                 _rows[i] = new LargeVector(length - i);
+        }
+
+        private void InvalidateFactorizations()
+        {
+            _cholesky = null;
+            _ldlt = null;
         }
 
         internal override RealValue this[int row, int col]
@@ -21,6 +33,8 @@ namespace Calcpad.Core
                 _rows[col][row - col];
             set
             {
+                _cholesky = null;
+                _ldlt = null;
                 if (row <= col)
                     _rows[row][col - row] = value;
                 else
@@ -44,6 +58,7 @@ namespace Calcpad.Core
         {
             if (n != _rowCount)
             {
+                InvalidateFactorizations();
                 var n1 = Math.Min(n, _rowCount) - 1;
                 Array.Resize(ref _rows, n);
                 for (int i = _rowCount; i < n; ++i)
@@ -69,6 +84,9 @@ namespace Calcpad.Core
 
         private UpperTriangularMatrix GetCholesky()
         {
+            if (_cholesky is not null)
+                return _cholesky;
+
             UpperTriangularMatrix U = new(_rowCount);
             var maxsize = 1;
             for (int i = 0; i < _rowCount; ++i)
@@ -105,13 +123,17 @@ namespace Calcpad.Core
                 }
                 U_i[0] = U_ii;
             }
+            _cholesky = U;
             return U;
         }
 
         //Get LDLT decomposition by storing LT in U
-        //and D in the main diagonal of U 
+        //and D in the main diagonal of U
         private UpperTriangularMatrix GetLDLT()
         {
+            if (_ldlt is not null)
+                return _ldlt;
+
             UpperTriangularMatrix U = new(_rowCount);
             var maxsize = 0;
             for (int i = 0; i < _rowCount; ++i)
@@ -148,6 +170,7 @@ namespace Calcpad.Core
                 }
                 U_i[0] = U_ii;
             }
+            _ldlt = U;
             return U;
         }
 

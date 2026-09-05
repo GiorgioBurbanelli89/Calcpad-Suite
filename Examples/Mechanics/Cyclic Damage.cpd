@@ -1,0 +1,103 @@
+"Cyclic Damage - Damaged Elasticity of Concrete under Load Reversals (Hysteresis)
+'<hr/>
+'The same uniaxial <b>damaged-elasticity</b> law of the <i>Concrete Damage</i> example is driven
+'through a <b>cyclic</b> strain protocol with load reversals. The scalar damage is now a
+'<b>persistent state</b> (its historic maximum), so unloading and reloading follow the degraded
+'<b>secant</b> stiffness back to the origin, and the stiffness <b>flattens</b> every cycle.
+'<p style="text-align:center"><b>σ = (1 − d)·E·ε</b>,&ensp; with <b>d</b> frozen at the historic peak (secant unload/reload, no plastic residual).</p>
+'This reproduces the cyclic behaviour of <b>ASDConcrete1D</b> (ASDEA / STKO): damaged secant elasticity.
+'Sign convention: tension is <b>ε &gt; 0</b> (positive), compression is <b>ε &lt; 0</b> (negative).
+'<h3>Material properties (concrete = same as Concrete Damage)</h3>
+'Elastic modulus -'E = 30000
+'Compressive strength (MPa) -'f_c = 30
+'Compressive peak strain -'ε_c0 = 0.002
+'Compressive ultimate strain -'ε_cu = 0.0035
+'Tensile strength (MPa) -'f_t = 3
+'Tensile cracking strain -'ε_t0 = f_t/E
+'Tensile softening characteristic strain -'ε_tf = 0.0005
+'Compressive softening slope (residual 0.2·f_c at ε_cu) -'Z = (1 - 0.2)/(ε_cu - ε_c0)
+'Numerical guard around ε = 0 -'ε_tol = 0.000001
+'<h3>Envelope constitutive law σ(ε)  (stress in MPa)</h3>
+'<b>Tension</b> (ε ≥ 0): σ = E·ε if ε ≤ ε_t0 (elastic), else σ = f_t·exp(−(ε−ε_t0)/ε_tf) (exponential softening).
+'<b>Compression</b> (ε &lt; 0, x = −ε): Kent-Park/Hognestad parabola up to ε_c0, then linear softening to residual 0.2·f_c.
+#hide
+'Tensile branch
+σ_t(ε) = if(ε ≤ ε_t0; E*ε; f_t*exp(-(ε - ε_t0)/ε_tf))
+'Compressive branch, argument x = |ε|
+σ_c(x) = if(x ≤ ε_c0; -f_c*(2*(x/ε_c0) - (x/ε_c0)^2); -f_c*max(0.2; 1 - Z*(x - ε_c0)))
+'Full envelope stress-strain law
+σ(ε) = if(ε ≥ 0; σ_t(ε); σ_c(-ε))
+'Scalar secant damage of the envelope: d = 1 − σ/(E·ε), clamped to [0, 1], d = 0 at ε = 0
+d(ε) = if(abs(ε) < ε_tol; 0; min(1; max(0; 1 - σ(ε)/(E*ε))))
+#show
+'<h3>Cyclic state machine (persistent damage)</h3>
+'Two history variables never reset: <b>ε_tmax</b> (largest positive strain seen) and <b>ε_cmax</b>
+'(largest compression magnitude seen). At every step the active branch uses ITS frozen damage:
+'<p style="text-align:center"><b>ε_tmax ← max(ε_tmax, ε)</b>,&ensp; <b>ε_cmax ← max(ε_cmax, −ε)</b></p>
+'<p style="text-align:center">tension &ensp;<b>σ = (1 − d(ε_tmax))·E·ε</b>&emsp; compression &ensp;<b>σ = (1 − d(−ε_cmax))·E·ε</b></p>
+'On a reversal the stiffness recovers (crack closing); unloading and reloading stay on the secant
+'<b>(1 − d)·E</b> to the origin with the damage frozen from the historic maximum.
+'<h3>Strain protocol (reversals with growing amplitude)</h3>
+'Piecewise-linear strain path through the reversal points (compression cycles with returns to zero,
+'plus one tension excursion), swept with about 40 sub-steps per segment:
+'<p style="text-align:center">0 → −0.0006 → 0 → −0.0012 → 0 → −0.0020 → 0 → −0.0030 → 0 → +0.0001 → 0 → −0.0040</p>
+ε_p = [0; -0.0006; 0; -0.0012; 0; -0.0020; 0; -0.0030; 0; 0.0001; 0; -0.0040]
+#hide
+'Number of reversal segments and sub-steps per segment
+n_seg = 11
+n_sub = 40
+N = n_seg*n_sub
+'Storage vectors for the cyclic response
+ε_v = vector(N)
+σ_v = vector(N)
+d_tv = vector(N)
+d_cv = vector(N)
+j_v = vector(N)
+'Persistent history variables (must NOT reset between steps)
+ε_tmax = 0
+ε_cmax = 0
+#for j = 1 : N
+	s = ceiling(j/n_sub)
+	fr = (j - (s - 1)*n_sub)/n_sub
+	ε_j = ε_p.s + (ε_p.(s + 1) - ε_p.s)*fr
+	ε_tmax = max(ε_tmax; ε_j)
+	ε_cmax = max(ε_cmax; -ε_j)
+	d_t = d(ε_tmax)
+	d_c = d(-ε_cmax)
+	ε_v.j = ε_j
+	σ_v.j = if(ε_j ≥ 0; (1 - d_t)*E*ε_j; (1 - d_c)*E*ε_j)
+	d_tv.j = d_t
+	d_cv.j = d_c
+	j_v.j = j
+#loop
+#show
+'<h3>Validation table (envelope peaks of the protocol)</h3>
+'Stress and damage read on the monotonic envelope at each reversal peak (these are the loop tips):
+ε_pk = [-0.0006; -0.0012; -0.0020; -0.0030; -0.0040; 0.0001]
+#hide
+N_pk = len(ε_pk)
+σ_pk = vector(N_pk)
+d_pk = vector(N_pk)
+#for k = 1 : N_pk
+	σ_pk.k = σ(ε_pk.k)
+	d_pk.k = d(ε_pk.k)
+#loop
+#show
+'Peak strain vector ε -'ε_pk
+'Peak stress vector σ (MPa) -'σ_pk
+'Peak damage vector d -'d_pk
+'Reference tips: −0.0006→−15.3 (d 0.15), −0.0012→−25.2 (d 0.30), −0.0020→−30 (d 0.50, peak f_c),
+'−0.0030→−14 (d 0.844), −0.0040→−6 (d 0.95, residual 0.2·f_c), +0.0001→+3 (d_t 0).
+#hide
+PlotWidth = 500
+PlotHeight = 320
+PlotSVG = 1
+#show
+'<h3>(a) Cyclic response σ vs ε (hysteresis loops)</h3>
+'Stress-strain path of the whole protocol; each reversal unloads and reloads along the degraded
+'secant to the origin, and the secant slope flattens as damage accumulates:
+$Plot{ε_v.k|σ_v.k @ k = 1 : N}
+'<h3>(b) Damage evolution vs step (persistent, monotonic)</h3>
+'Compression damage d_c (lower curve set) and tension damage d_t growing and never decreasing as the
+'load reversals proceed:
+$Plot{j_v.k|d_cv.k & j_v.k|d_tv.k @ k = 1 : N}

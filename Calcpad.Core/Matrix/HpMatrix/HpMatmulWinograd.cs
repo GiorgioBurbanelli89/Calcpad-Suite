@@ -68,10 +68,18 @@ namespace Calcpad.Core
                 CFlat.AsSpan().Clear();
                 CopyToFlat(A, AFlat, n, m);
                 CopyToFlat(B, BFlat, n, m);
-                var viewA = new MatrixView(AFlat, m);
-                var viewB = new MatrixView(BFlat, m);
-                var viewC = new MatrixView(CFlat, m);
-                WinogradRecursive(viewA, viewB, viewC, 0);
+                // Si hay BLAS nativo (Intel MKL / OpenBLAS), C = A·B via cblas_dgemm
+                // sobre la matriz m×m ya empaquetada row-major (el relleno cero no afecta
+                // el bloque n×n). Si no, cae al kernel Winograd/SIMD administrado.
+                if (BlasInterop.Available && m >= BlasInterop.BlasThreshold)
+                    BlasInterop.MatMul(m, m, m, AFlat, BFlat, CFlat);
+                else
+                {
+                    var viewA = new MatrixView(AFlat, m);
+                    var viewB = new MatrixView(BFlat, m);
+                    var viewC = new MatrixView(CFlat, m);
+                    WinogradRecursive(viewA, viewB, viewC, 0);
+                }
                 Unit unit = Unit.Multiply(A.Units, B.Units, out var d, true);
                 Vectorized.Scale(CFlat, d);
                 return HpMatrix.FromFlatArray(CFlat, unit, n, m);

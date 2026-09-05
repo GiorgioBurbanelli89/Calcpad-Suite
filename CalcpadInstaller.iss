@@ -5,7 +5,7 @@
 ; Genera Installer\Calcpad-Setup-7.6.2.exe
 
 #define MyAppName "Calcpad Suite"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.2"
 #define MyAppIcon "Calcpad.Wpf\resources\calcpad.ico"
 #define MyAppPublisher "Jorge Burbano (fork Proektsoft)"
 #define MyAppURL "https://github.com/GiorgioBurbanelli89"

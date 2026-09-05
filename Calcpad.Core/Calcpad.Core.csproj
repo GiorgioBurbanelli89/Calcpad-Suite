@@ -5,6 +5,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <RootNamespace>Calcpad.Core</RootNamespace>
     <OutputType>Library</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Version>1.0.0</Version>
     <Authors>Nedelcho Ganchovski</Authors>
     <Company>Proektsoft EOOD</Company>
@@ -33,6 +34,26 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Calcpad.OpenXml\Calcpad.OpenXml.csproj" />
+  </ItemGroup>
+
+  <!-- BLAS/LAPACK nativos (P/Invoke desde Native\BlasInterop.cs) → se copian al bin\.
+       OpenBLAS (autonomo, ~51 MB) garantiza aceleracion sin depender de FreeCAD; el
+       loader prefiere Intel oneMKL (bin\mkl\mkl_rt*.dll) si esta presente. -->
+  <ItemGroup>
+    <None Include="Native\libopenblas.dll" Condition="Exists('Native\libopenblas.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>libopenblas.dll</Link>
+    </None>
+    <None Include="Native\liblapack.dll" Condition="Exists('Native\liblapack.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>liblapack.dll</Link>
+    </None>
+    <!-- Runtime Intel oneMKL → bin\mkl\. NO va a git (.gitignore); el instalador lo
+         empaqueta. El loader BlasInterop lo prefiere sobre OpenBLAS. ~388 MB. -->
+    <None Include="Native\mkl\*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>mkl\%(Filename)%(Extension)</Link>
+    </None>
   </ItemGroup>
 
   <ItemGroup>

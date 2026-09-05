@@ -137,6 +137,12 @@ namespace Calcpad.Wpf
         private double _screenScaleFactor;
         private bool _calculateOnActivate;
         private bool _isWebView2Focused;
+        //Headless capture (--shot / --gif)
+        private string _shotPng;   // ruta PNG a capturar si se lanzó con --shot (headless)
+        private int _shotWaitMs = 180000;   // tope de espera del cálculo antes de capturar (--shotwait ms)
+        private string _gifDir;    // carpeta donde volcar frames PNG si se lanzó con --gif
+        private int _gifFrames = 48;
+        private int _gifIntervalMs = 100;
         private readonly Brush _borderBrush;
 
         //Private properites
@@ -919,6 +925,126 @@ namespace Calcpad.Wpf
 
         private void Command_SaveAs(object sender, ExecutedRoutedEventArgs e) => FileSaveAs();
 
+        // ── Mathcad Prime (.mcdx) — exportar el worksheet Calcpad y abrir / abrir un .mcdx ──
+        private static string FindMathcadPrime()
+        {
+            foreach (var b in new[] { @"C:\Program Files\PTC", @"C:\Program Files (x86)\PTC" })
+            {
+                if (!Directory.Exists(b)) continue;
+                try
+                {
+                    var f = Directory.GetFiles(b, "MathcadPrime.exe", SearchOption.AllDirectories);
+                    if (f.Length > 0) return f[^1];   // versión más nueva suele ordenar última
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        // Abre un .mcdx existente en Mathcad Prime por COM (open-mcdx-keep.ps1) — el método que SÍ abre.
+        private static void OpenInMathcad(string mcdxPath)
+        {
+            string ps1 = FindMcdxScript("open-mcdx-keep.ps1");
+            if (ps1 != null)
+            {
+                var psi = new ProcessStartInfo("powershell.exe",
+                    "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" \"" + mcdxPath + "\"")
+                { UseShellExecute = false, CreateNoWindow = true };
+                Process.Start(psi);
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(mcdxPath) { UseShellExecute = true });   // fallback asociación
+            }
+        }
+
+        private static string FindMcdxScript(string name)
+        {
+            var cands = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "mcdx", name),
+                @"C:\Users\j-b-j\Documents\Hekatan Calc 1.0.0\mcdx\" + name
+            };
+            foreach (var c in cands)
+                if (File.Exists(c)) return c;
+            return null;
+        }
+
+        // Log HTML de la conversión (para ver qué pasó) — se abre en el navegador.
+        private static void ShowMcdxLog(System.Text.StringBuilder log, bool problem)
+        {
+            try
+            {
+                string html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Log mcdx</title>" +
+                    "<style>body{font:13px Consolas,monospace;margin:18px;color:#222}h2{font-family:Segoe UI;color:" +
+                    (problem ? "#b00020" : "#0066b8") + "}pre{background:#f4f6f8;padding:12px;border-radius:6px;white-space:pre-wrap;border:1px solid #e0e4e8}</style></head>" +
+                    "<body><h2>Calcpad &#8594; Mathcad (.mcdx) &mdash; " + (problem ? "REVISAR" : "OK") + "</h2><pre>" +
+                    System.Net.WebUtility.HtmlEncode(log.ToString()) + "</pre></body></html>";
+                string logPath = Path.Combine(Path.GetTempPath(), "calcpad_mcdx_log.html");
+                File.WriteAllText(logPath, html);
+                Process.Start(new ProcessStartInfo(logPath) { UseShellExecute = true });
+            }
+            catch { }
+        }
+
+        // Convierte el worksheet actual a .mcdx (mcdxPath=null → temp) y lo abre en Mathcad. Con log HTML.
+        private void RunMcdxExport(string mcdxPath)
+        {
+            var log = new System.Text.StringBuilder();
+            void L(string s) => log.AppendLine(s);
+            try
+            {
+                // Conversor Python (clona plantilla → mcdx VÁLIDO) + abre por COM. Script hace ambos.
+                string ps1 = FindMcdxScript("cpd_to_mcdx_and_open.ps1");
+                L("Script: " + (ps1 ?? "NO ENCONTRADO"));
+                if (ps1 == null) { ShowMcdxLog(log, true); return; }
+                string tag = Guid.NewGuid().ToString("N").Substring(0, 6);
+                string tmpCpd = Path.Combine(Path.GetTempPath(), "calcpad_" + tag + ".cpd");
+                string mcdx = mcdxPath ?? Path.ChangeExtension(tmpCpd, ".mcdx");
+                File.WriteAllText(tmpCpd, InputText);
+                L("CPD temporal: " + tmpCpd + "  (" + InputText.Length + " chars)");
+                L("MCDX destino: " + mcdx);
+                var psi = new ProcessStartInfo("powershell.exe",
+                    "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -cpd \"" + tmpCpd + "\" -mcdx \"" + mcdx + "\"")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+                using var p = Process.Start(psi);
+                string outp = p.StandardOutput.ReadToEnd();
+                string err = p.StandardError.ReadToEnd();
+                p.WaitForExit(120000);
+                L("Exit code: " + p.ExitCode);
+                if (!string.IsNullOrWhiteSpace(outp)) L("SALIDA:\n" + outp.Trim());
+                if (!string.IsNullOrWhiteSpace(err)) L("ERRORES:\n" + err.Trim());
+                bool ok = p.ExitCode == 0 && File.Exists(mcdx);
+                ShowMcdxLog(log, !ok);
+            }
+            catch (Exception ex)
+            {
+                L("EXCEPCION: " + ex);
+                ShowMcdxLog(log, true);
+            }
+        }
+
+        // DIRECTO (botón toolbar): un clic → worksheet → .mcdx (temp) → abre Mathcad. Con log HTML.
+        private void ExportMcdxDirect_Click(object sender, RoutedEventArgs e) => RunMcdxExport(null);
+
+        private void ExportMcdx_Click(object sender, RoutedEventArgs e)
+        {
+            var sfd = new SaveFileDialog { Filter = "Mathcad Prime (*.mcdx)|*.mcdx", FileName = "worksheet.mcdx" };
+            if (sfd.ShowDialog() != true) return;
+            RunMcdxExport(sfd.FileName);
+        }
+
+        private void OpenMcdx_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var ofd = new OpenFileDialog { Filter = "Mathcad Prime (*.mcdx)|*.mcdx" };
+                if (ofd.ShowDialog() != true) return;
+                OpenInMathcad(ofd.FileName);   // abre directo en Mathcad Prime
+            }
+            catch (Exception ex) { MessageBox.Show("Error abriendo .mcdx:\n" + ex.Message); }
+        }
+
         private bool FileSaveAs()
         {
             string s;
@@ -1290,6 +1416,22 @@ namespace Calcpad.Wpf
             }
         }
 
+        // JS que inyecta un frame de "gráfica viva" durante un loop: crea el contenedor #cpLiveHost si falta,
+        // reemplaza su contenido (replace-in-place) y RE-EJECUTA los <script> (para que corran ML.*/GL3.* y creen el canvas).
+        // jsonHtml ya viene serializado como string JSON (comillas incluidas).
+        private static string CpLiveFrameScript(string jsonHtml) =>
+            "(function(h){" +
+            "var host=document.getElementById('cpLiveHost');" +
+            "if(!host){host=document.createElement('div');host.id='cpLiveHost';host.style.cssText='padding:8px;text-align:left';var b=document.body||document.documentElement;b.insertBefore(host,b.firstChild);}" +
+            "host.innerHTML='';" +
+            "var tmp=document.createElement('div');tmp.innerHTML=h;" +
+            "var old=tmp.querySelectorAll('script');" +
+            "while(tmp.firstChild)host.appendChild(tmp.firstChild);" +
+            "for(var i=0;i<old.length;i++){var o=old[i];var s=document.createElement('script');" +
+            "if(o.src){s.src=o.src;s.async=false;}else{s.textContent=o.textContent;}" +
+            "o.parentNode.replaceChild(s,o);}" +
+            "})(" + jsonHtml + ");";
+
         private async void CalculateAsync(bool toWebForm = false)
         {
             if (_isParsing)
@@ -1345,8 +1487,31 @@ namespace Calcpad.Wpf
                     {
                         _wv2Warper.Navigate(_htmlParsingPath);
                     }
+                    // --- Live loop graphics: stream each iteration's output (delta of _sb) to the parsing page ---
+                    long liveLastTick = 0;
+                    _parser.LiveFrameOut = frame =>
+                    {
+                        //called on the parse background thread; throttle to ~30 fps and marshal to the UI thread
+                        var now = Environment.TickCount64;
+                        if (now - liveLastTick < 33)
+                            return;
+                        liveLastTick = now;
+                        var json = System.Text.Json.JsonSerializer.Serialize(frame);
+                        Dispatcher.InvokeAsync(async () =>
+                        {
+                            try { await WebViewer.ExecuteScriptAsync(CpLiveFrameScript(json)); }
+                            catch { }
+                        }, System.Windows.Threading.DispatcherPriority.Background);
+                    };
                     void parse() => _parser.Parse(outputText);
-                    await Task.Run(parse);
+                    try
+                    {
+                        await Task.Run(parse);
+                    }
+                    finally
+                    {
+                        _parser.LiveFrameOut = null;
+                    }
                     if (!IsWebForm)
                     {
                         MenuWebForm.IsEnabled = true;
@@ -1359,6 +1524,14 @@ namespace Calcpad.Wpf
                 SetOutputFrameHeader(IsWebForm);
             }
             _autoRun = false;
+            // DEBUG: persistir el HTML renderizado para revisión externa (%TEMP%\Calcpad\last_render.html)
+            try
+            {
+                var logDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Calcpad");
+                System.IO.Directory.CreateDirectory(logDir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(logDir, "last_render.html"), htmlResult ?? string.Empty);
+            }
+            catch { }
             try
             {
                 if (!string.IsNullOrEmpty(htmlResult))
@@ -2231,11 +2404,26 @@ namespace Calcpad.Wpf
 
         private void TryOpenOnStartup()
         {
-            var args = Environment.GetCommandLineArgs();
-            var n = args.Length;
-            if (n > 1)
+            var argv = Environment.GetCommandLineArgs();
+            _shotPng = null;
+            _gifDir = null;
+            var fileParts = new System.Collections.Generic.List<string>();
+            for (int i = 1; i < argv.Length; i++)
             {
-                var s = string.Join(" ", args, 1, n - 1);
+                if (argv[i] == "--shot" && i + 1 < argv.Length) _shotPng = argv[++i];
+                else if (argv[i] == "--shotwait" && i + 1 < argv.Length && int.TryParse(argv[i + 1], out var sw)) { _shotWaitMs = sw; i++; }
+                else if (argv[i] == "--gif" && i + 1 < argv.Length)
+                {
+                    _gifDir = argv[++i];
+                    if (i + 1 < argv.Length && int.TryParse(argv[i + 1], out var nf)) { _gifFrames = nf; i++; }
+                    if (i + 1 < argv.Length && int.TryParse(argv[i + 1], out var iv)) { _gifIntervalMs = iv; i++; }
+                }
+                else fileParts.Add(argv[i]);
+            }
+            var headless = _shotPng != null || _gifDir != null;
+            var s = string.Join(" ", fileParts);   // path del archivo (rutas con espacios)
+            if (fileParts.Count > 0)
+            {
                 if (File.Exists(s))
                 {
                     var ex = Path.GetExtension(s).ToLowerInvariant();
@@ -2245,7 +2433,9 @@ namespace Calcpad.Wpf
                         CurrentFileName = s;
                         var hasForm = GetInputTextFromFile() || ex == ".cpdz";
                         SetButton(WebFormButton, false);
-                        if (hasForm)
+                        // En headless (--shot/--gif) NO nos quedamos en el formulario de input:
+                        // forzamos el cálculo para que el WebView2 muestre el OUTPUT calculado.
+                        if (hasForm && !headless)
                         {
                             RunWebForm();
                             _mustPromptUnlock = true;
@@ -2260,12 +2450,128 @@ namespace Calcpad.Wpf
                             Dispatcher.InvokeAsync(() => CalculateAsync(), DispatcherPriority.ApplicationIdle);
                         }
                         AddRecentFile(CurrentFileName);
+                        ScheduleHeadlessCapture();
                         return;
                     }
                 }
             }
+            ScheduleHeadlessCapture();
             ShowHelp();
             DispatchLineNumbers();
+        }
+
+        // Espera a que el cálculo TERMINE en vez de una espera fija: los ejemplos FEM
+        // pesados tardan más de 6 s y se capturaba la pantalla "Calculating, please wait...".
+        // Mientras calcula, el WebView2 muestra doc\parsing.html, con <title>Calculating</title>.
+        private async Task WaitUntilCalculatedAsync()
+        {
+            const int Poll = 400;
+            const int StartTimeout = 4000;   // margen para que el cálculo arranque
+
+            async Task<bool> IsCalculatingAsync()
+            {
+                try
+                {
+                    var t = await WebViewer.ExecuteScriptAsync("document.title");
+                    return t != null && t.Contains("Calculating", StringComparison.OrdinalIgnoreCase);
+                }
+                catch { return false; }      // el WebView2 todavía no responde
+            }
+
+            // 1) esperar a que arranque (o seguir si es un cálculo instantáneo)
+            for (var w = 0; w < StartTimeout && !await IsCalculatingAsync(); w += Poll)
+                await Task.Delay(Poll);
+
+            // 2) esperar a que termine, con tope por si algo se cuelga
+            for (var w = 0; w < _shotWaitMs && await IsCalculatingAsync(); w += Poll)
+                await Task.Delay(Poll);
+
+            await Task.Delay(2000);          // margen para que pinten canvas y scripts de la API
+        }
+
+        // Agenda la captura headless (PNG con --shot, o frames PNG con --gif) tras cargar+calcular.
+        private void ScheduleHeadlessCapture()
+        {
+            if (_shotPng != null)
+                Dispatcher.InvokeAsync(async () => { await WaitUntilCalculatedAsync(); await CaptureWebViewerAndExit(_shotPng); },
+                                       DispatcherPriority.ApplicationIdle);
+            else if (_gifDir != null)
+                Dispatcher.InvokeAsync(async () => { await WaitUntilCalculatedAsync(); await CaptureFramesAndExit(_gifDir); },
+                                       DispatcherPriority.ApplicationIdle);
+        }
+
+        private async Task CaptureWebViewerAndExit(string png)
+        {
+            try
+            {
+                await WebViewer.EnsureCoreWebView2Async();
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                for (int i = 0; i < 60; i++)
+                {
+                    var st = (await WebViewer.CoreWebView2.ExecuteScriptAsync("(document.readyState==='complete')?'1':'0'")).Trim('"');
+                    if (st == "1") break;
+                    await Task.Delay(200);
+                }
+                double prevH = -1;
+                for (int i = 0; i < 30; i++)
+                {
+                    var hs = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)");
+                    double.TryParse(hs, System.Globalization.NumberStyles.Any, ci, out var hNow);
+                    if (hNow > 0 && hNow == prevH) break;
+                    prevH = hNow;
+                    await Task.Delay(300);
+                }
+                await Task.Delay(800);
+                var wStr = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)");
+                var hStr = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)");
+                int w = (int)double.Parse(wStr, ci), h = (int)double.Parse(hStr, ci);
+                var prm = "{\"format\":\"png\",\"captureBeyondViewport\":true,\"clip\":{\"x\":0,\"y\":0,\"width\":" + w + ",\"height\":" + h + ",\"scale\":1}}";
+                var res = await WebViewer.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", prm);
+                using var jd = System.Text.Json.JsonDocument.Parse(res);
+                File.WriteAllBytes(png, Convert.FromBase64String(jd.RootElement.GetProperty("data").GetString()));
+            }
+            catch { }
+            Application.Current.Shutdown();
+        }
+
+        private async Task CaptureFramesAndExit(string dir)
+        {
+            try
+            {
+                await WebViewer.EnsureCoreWebView2Async();
+                System.IO.Directory.CreateDirectory(dir);
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                for (int i = 0; i < 60; i++)
+                {
+                    var st = (await WebViewer.CoreWebView2.ExecuteScriptAsync("(document.readyState==='complete')?'1':'0'")).Trim('"');
+                    if (st == "1") break;
+                    await Task.Delay(200);
+                }
+                double prevH = -1;
+                for (int i = 0; i < 30; i++)
+                {
+                    var hs = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)");
+                    double.TryParse(hs, System.Globalization.NumberStyles.Any, ci, out var hNow);
+                    if (hNow > 0 && hNow == prevH) break;
+                    prevH = hNow;
+                    await Task.Delay(300);
+                }
+                await Task.Delay(800);
+                var wStr = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)");
+                var hStr = await WebViewer.CoreWebView2.ExecuteScriptAsync("Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)");
+                int w = (int)double.Parse(wStr, ci), h = (int)double.Parse(hStr, ci);
+                var prm = "{\"format\":\"png\",\"captureBeyondViewport\":true,\"clip\":{\"x\":0,\"y\":0,\"width\":" + w + ",\"height\":" + h + ",\"scale\":1}}";
+                for (int k = 0; k < _gifFrames; k++)
+                {
+                    var res = await WebViewer.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", prm);
+                    using var jd = System.Text.Json.JsonDocument.Parse(res);
+                    File.WriteAllBytes(System.IO.Path.Combine(dir, k.ToString("D3") + ".png"),
+                        Convert.FromBase64String(jd.RootElement.GetProperty("data").GetString()));
+                    await Task.Delay(_gifIntervalMs);
+                }
+            }
+            catch { }
+            Application.Current.Shutdown();
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)
@@ -3722,9 +4028,16 @@ namespace Calcpad.Wpf
         private async Task InitializeWebViewer()
         {
             var options = new CoreWebView2EnvironmentOptions("--allow-file-access-from-files");
+            // WebView2 bloquea la carpeta de datos con un único escritor. En modo headless
+            // (--shot/--gif) una 2ª instancia sobre la MISMA carpeta fallaría si la app ya está
+            // abierta → ventana en blanco, sin PNG. Usa una carpeta temporal única por proceso.
+            bool headlessShot = Environment.GetCommandLineArgs().Any(a => a == "--shot" || a == "--gif");
+            var userDataFolder = headlessShot
+                ? Path.Combine(Path.GetTempPath(), "CalcpadWebView2_shot_" + Environment.ProcessId)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CalcpadWebView2");
             var env = await CoreWebView2Environment.CreateAsync(
                 null,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CalcpadWebView2"),
+                userDataFolder,
                 options
             );
             await WebViewer.EnsureCoreWebView2Async(env);
