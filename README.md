@@ -84,6 +84,12 @@ El manual **no se escribe a mano en PDF**: se redacta en **Microsoft Word** y se
 
 En resumen: **un único contenido fuente (`.docx`) → PDF (manual) + HTML (ayuda y web) + Markdown (README)**. La referencia rápida (`calcpad-quick-reference.docx → .pdf`) sigue el mismo patrón.
   
+## OpenSees
+
+**ES.** Este repositorio no incluye OpenSees. Los resultados de OpenSees se usan solo para comparar/verificar. Para correr los scripts, consigue OpenSees de la fuente oficial: [github.com/OpenSees/OpenSees](https://github.com/OpenSees/OpenSees) o [opensees.berkeley.edu](https://opensees.berkeley.edu), o `pip install openseespy`. OpenSees © The Regents of the University of California. Archivos: `Examples/Python Blocks/Python and OpenSeesPy.cpd`, `Examples/Symbolic/09_Python_OpenSeesPy.cpd`, `OpenSeesPyAsymBiotBilin.py`.
+
+**EN.** This repository does not include OpenSees. OpenSees results are used only for comparison/verification. To run the scripts, get OpenSees from the official source: [github.com/OpenSees/OpenSees](https://github.com/OpenSees/OpenSees) or [opensees.berkeley.edu](https://opensees.berkeley.edu), or `pip install openseespy`. OpenSees © The Regents of the University of California. Files: `Examples/Python Blocks/Python and OpenSeesPy.cpd`, `Examples/Symbolic/09_Python_OpenSeesPy.cpd`, `OpenSeesPyAsymBiotBilin.py`.
+
 ## Licensing and terms of use  
 This software is free for both commercial and non-commercial use. It is distributed under the MIT license:  
   
